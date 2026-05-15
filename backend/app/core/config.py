@@ -118,4 +118,4 @@ class Settings(BaseSettings):
 
 
 # NOTE: Singleton Instance
-settings: Final = Settings()  # pyright: ignore[reportCallIssue]
+settings: Final = Settings()  # pyright: ignore[reportCallIssue]  # ty:ignore[missing-argument]
