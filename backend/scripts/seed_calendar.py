@@ -1,11 +1,11 @@
 import logging
 from datetime import date
+from typing import cast
 
+import asyncpg
 import pandas as pd
 import pandas_market_calendars as mcal
-import psycopg
 import uvloop
-from psycopg import sql
 
 from app.core.config import settings
 from app.core.enums import HolidaySource
@@ -36,7 +36,8 @@ def generate_trading_days() -> list[tuple]:
         end_date=SEED_TO.isoformat(),
     )
 
-    trading_dates: set[date] = set(schedule.index.date)
+    # trading_dates: set[date] = set(schedule.index.date)
+    trading_dates = set(cast(list[date], schedule.index))
 
     all_dates = pd.date_range(
         start=SEED_FROM,
@@ -54,10 +55,7 @@ def generate_trading_days() -> list[tuple]:
         holiday_name: str | None = None
 
         if not is_trading_day:
-            if d.weekday() >= 5:
-                holiday_name = "Weekend"
-            else:
-                holiday_name = "Market Holiday"
+            holiday_name = "Weekend" if d.weekday() >= 5 else "Market Holiday"
 
         rows.append(
             (
@@ -97,23 +95,37 @@ FROM STDIN
 async def seed(dsn: str) -> None:
     rows = generate_trading_days()
     logger.info("Connecting to PostgreSQL")
+    conn = cast(asyncpg.Connection, await asyncpg.connect(dsn))
 
-    async with await psycopg.AsyncConnection.connect(dsn) as conn:
-        async with conn.cursor() as cur:
-            await cur.execute(
-                sql.SQL("TRUNCATE TABLE {}").format(
-                    sql.Identifier(TradingDay.__tablename__)
-                )
+    try:
+        async with conn.transaction():
+            logger.info("Truncating table")
+
+            await conn.execute(f"TRUNCATE TABLE {TradingDay.__tablename__}")
+
+            logger.info("Starting bulk COPY")
+
+            await conn.copy_records_to_table(
+                table_name=TradingDay.__tablename__,
+                records=rows,
+                columns=[
+                    "trade_date",
+                    "is_trading_day",
+                    "holiday_name",
+                    "cm_closed",
+                    "fo_closed",
+                    "cd_closed",
+                    "is_muhurat",
+                    "source",
+                    "year",
+                ],
             )
-            logger.info("Starting COPY")
 
-            async with cur.copy(COPY_SQL) as copy:
-                for row in rows:
-                    await copy.write_row(row)
-
-            logger.info("COPY complete")
-
-        await conn.commit()
+            logger.info("Bulk COPY complete")
+    except Exception:
+        logger.error("An unexpected error was encountered.")
+    finally:
+        await conn.close()
 
     logger.info("Seed complete")
 

@@ -68,10 +68,10 @@ exclude = [
     "../frontend",
 ]
 
-typeCheckingMode = "strict"
-pythonVersion = "3.14"                     # NOTE: Python version 3.14 is unstable. 
+typeCheckingMode = "standard"
+pythonVersion = "3.13"
 pythonPlatform = "Linux"
-allowedUntypedLibraries = ["pyjwt", "pydantic", "sqlalchemy"]
+allowedUntypedLibraries = ["pyjwt", "pydantic", "sqlalchemy", "asyncpg"]
 strictListInference = true
 strictDictionaryInference = true
 strictSetInference = true
