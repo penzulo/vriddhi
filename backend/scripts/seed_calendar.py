@@ -36,8 +36,10 @@ def generate_trading_days() -> list[tuple]:
         end_date=SEED_TO.isoformat(),
     )
 
-    # trading_dates: set[date] = set(schedule.index.date)
-    trading_dates = set(cast(list[date], schedule.index))
+    trading_dates: set[date] = {
+        ts.date() for ts in cast(pd.DatetimeIndex, schedule.index)
+    }
+    # trading_dates = set(cast(list[date], schedule.index))
 
     all_dates = pd.date_range(
         start=SEED_FROM,
