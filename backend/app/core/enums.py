@@ -130,7 +130,7 @@ class FileKey(StrEnum):
         )
 
 
-class DownloadSatus(StrEnum):
+class DownloadStatus(StrEnum):
     """
     Terminal status of a single file download attempt.
 
