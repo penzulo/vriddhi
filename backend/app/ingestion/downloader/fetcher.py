@@ -1,13 +1,15 @@
 import asyncio
 import logging
 from http import HTTPStatus as status
-from typing import Self
+from typing import Final, Self
 
 import httpx
 
 from app.core.config import settings
 from app.core.exceptions import FetchError
 from app.ingestion.downloader.session import NSESession
+
+_MAX_COOKIE_REFRESHES: Final = 1
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +65,7 @@ class FileFetcher:
         """
         headers = extra_headers or {}
         last_exc: Exception | None = None
+        cookie_refreshes = 0
 
         for attempt in range(self._max_retries + 1):
             try:
@@ -76,10 +79,16 @@ class FileFetcher:
                     )
 
                 if response.status_code == status.FORBIDDEN:
-                    logger.warning(
-                        "HTTP 403 on fetch - refreshing cookies.", extra={"url": url}
-                    )
+                    if cookie_refreshes >= _MAX_COOKIE_REFRESHES:
+                        raise FetchError(
+                            url=url,
+                            reason="HTTP 403 persisted after cookie refresh.",
+                            status_code=status.FORBIDDEN,
+                        )
+
+                    logger.warning("HTTP 403 - refreshing cookies.", extra={"url": url})
                     await self._session.refresh_cookies()
+                    cookie_refreshes += 1
                     continue
 
                 if response.status_code in self._retry_on_status:
