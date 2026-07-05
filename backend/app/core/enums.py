@@ -185,6 +185,32 @@ class LoadStatus(StrEnum):
     NOT_ATTEMPTED = "not_attempted"  # parse did not succeed; load not run
 
 
+class IngestStatus(StrEnum):
+    """Pipeline status for a single file — stored in ``ingestion_log.status``."""
+
+    SUCCESS = "SUCCESS"
+    FAILED = "FAILED"
+    PARTIAL = "PARTIAL"
+    SKIPPED = "SKIPPED"
+    MANUAL = "MANUAL"
+
+
+class ParticipantType(StrEnum):
+    """F&O participant category for OI / volume breakdown."""
+
+    CLIENT = "CLIENT"
+    PRO = "PRO"
+    FII = "FII"
+    DII = "DII"
+
+
+class OptionType(StrEnum):
+    """Option contract classification — Call or Put."""
+
+    CE = "CE"
+    PE = "PE"
+
+
 class HolidaySource(StrEnum):
     """
     Where did this holiday record come from?
