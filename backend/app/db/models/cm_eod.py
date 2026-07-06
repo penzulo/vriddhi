@@ -47,7 +47,7 @@ class CmEod(Base):
     volume: Mapped[int] = mapped_column(BigInteger)
     turnover: Mapped[Decimal] = mapped_column(Numeric(18, 2))
     trades: Mapped[int] = mapped_column(Integer)
-    delivery_qty: Mapped[int] = mapped_column(BigInteger)
+    delivery_qty: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
     delivery_pct: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
     week52_high: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     week52_low: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
