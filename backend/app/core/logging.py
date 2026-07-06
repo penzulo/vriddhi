@@ -18,7 +18,7 @@ def setup_logging(*, level: str = "INFO", fmt: str = "json") -> None:
     handler.setLevel(level.upper())
 
     if fmt == "json":
-        from pythonjsonlogger import jsonlogger  # noqa: PLC0415
+        from pythonjsonlogger import jsonlogger
 
         formatter = jsonlogger.JsonFormatter(
             fmt="%(asctime)s %(name)s %(levelname)s %(message)s",
