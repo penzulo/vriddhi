@@ -1,7 +1,7 @@
 # Vriddhi — Agent Guide
 
 ## Project scope
-NSE EoD data pipeline (download → parse → load → API → React frontend). Currently building Phase 0–1: foundation + async downloader. Parsers, loaders, API, and frontend are not yet implemented per `roadmap.html`.
+NSE EoD data pipeline (download → parse → load → API → React frontend). Phase 0–2 complete: foundation, async downloader, 4 parsers, 4 loaders, and IngestionPipeline orchestrator. Phase 3 (FastAPI) and Phase 4 (frontend) not yet started per `roadmap.html`.
 
 ## Quick start
 ```bash
@@ -41,8 +41,11 @@ One-way dependency: `core → db → ingestion → api`. Nothing in a lower laye
 - `app/core/` — config (Pydantic `BaseSettings`), enums (`FileKey`, `DownloadStatus`, etc.), exceptions — zero imports from outside `core`
 - `app/db/` — `Base` (SQLAlchemy `DeclarativeBase`), mixins, async session, `copy_dataframe()` (asyncpg COPY bulk loader)
 - `app/ingestion/downloader/` — `NSESession` (httpx.AsyncClient wrapper), `FileFetcher`, `FileWriter` (aiofiles, atomic writes via .tmp), `FileExtractor` (asyncio.to_thread), `DownloadService`
-- `app/api/`, `app/ingestion/parsers/`, `app/ingestion/loaders/` — **not yet implemented** (see roadmap)
-- `frontend/` — **not yet created**
+- `app/ingestion/parsers/` — `BaseParser` ABC + 4 parsers (CM bhavcopy, FO bhavcopy, participant OI, index snapshot)
+- `app/ingestion/loaders/` — `BaseLoader` ABC + 4 loaders, `copy_dataframe()` via asyncpg COPY
+- `app/ingestion/pipeline.py` — `IngestionPipeline` orchestrator (download → parse → load per date)
+- `app/api/` — **not yet implemented** (Phase 3)
+- `frontend/` — **not yet created** (Phase 4)
 
 ## Key conventions
 
@@ -62,11 +65,12 @@ One-way dependency: `core → db → ingestion → api`. Nothing in a lower laye
 - `app/core/enums.py` — `FileKey` (all NSE report types), `DownloadStatus`, `ParseStatus`, `LoadStatus`, `MarketSegment`, `HolidaySource`
 - `app/db/bulk.py` — `copy_dataframe()` using asyncpg COPY protocol
 - `app/ingestion/downloader/url_builder.py` — NSE URL construction, UDiFF/legacy cutover at 2024-07-01
+- `app/ingestion/pipeline.py` — `IngestionPipeline` orchestrator
 - `docs/decisions/` — ADRs covering httpx vs aiohttp, asyncpg COPY vs ORM writes
 
 ## Gotchas
 
-- **No `__init__.py` in most app packages**. Namespace packages only where explicit exports needed (`app/ingestion/downloader/__init__.py`).
+- **No `__init__.py` in most app packages**. Namespace packages only where explicit exports needed (`app/ingestion/downloader/__init__.py`, `app/ingestion/loaders/__init__.py`).
 - **`main.py`** at backend root is a stub (`print("Hello from vriddhi!")`) — not the entrypoint.
 - **No API module exists yet**. The FastAPI `create_app()` factory, routers, schemas, and `app/api/` are future work.
 - **No frontend directory exists**. The `roadmap.html` describes Phase 4.
