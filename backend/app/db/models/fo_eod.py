@@ -59,9 +59,7 @@ class FoEod(Base):
     underlying_close: Mapped[Decimal | None] = mapped_column(
         Numeric(12, 2), nullable=True
     )
-    span_margin: Mapped[Decimal | None] = mapped_column(
-        Numeric(14, 2), nullable=True
-    )
+    span_margin: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
     exposure_margin: Mapped[Decimal | None] = mapped_column(
         Numeric(14, 2), nullable=True
     )

@@ -50,12 +50,8 @@ class CmEod(Base):
     delivery_pct: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
     week52_high: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     week52_low: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
-    has_bulk_deal: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False
-    )
-    has_block_deal: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False
-    )
+    has_bulk_deal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    has_block_deal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     has_short_selling: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False
     )

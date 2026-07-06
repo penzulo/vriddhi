@@ -7,7 +7,6 @@ from app.core.config import settings
 from app.core.enums import HolidaySource
 from app.ingestion.seed_calendar import generate_trading_days, seed
 
-
 # ---------------------------------------------------------------------------
 # generate_trading_days — unit tests, no DB required
 # ---------------------------------------------------------------------------
@@ -16,9 +15,7 @@ from app.ingestion.seed_calendar import generate_trading_days, seed
 class TestGenerateTradingDays:
     def test_returns_exactly_8400_rows(self) -> None:
         rows = generate_trading_days()
-        assert (
-            len(rows) == 8400
-        ), f"Expected 8400 rows, got {len(rows)}"
+        assert len(rows) == 8400, f"Expected 8400 rows, got {len(rows)}"
 
     def test_date_range_spans_2005_to_2027(self) -> None:
         rows = generate_trading_days()
@@ -104,12 +101,8 @@ class TestGenerateTradingDays:
                 f"{r[0]}: cm_closed={r[3]} should be {not r[1]} "
                 f"(inverse of is_trading_day={r[1]})"
             )
-            assert r[4] == (not r[1]), (
-                f"{r[0]}: fo_closed={r[4]} should be {not r[1]}"
-            )
-            assert r[5] == (not r[1]), (
-                f"{r[0]}: cd_closed={r[5]} should be {not r[1]}"
-            )
+            assert r[4] == (not r[1]), f"{r[0]}: fo_closed={r[4]} should be {not r[1]}"
+            assert r[5] == (not r[1]), f"{r[0]}: cd_closed={r[5]} should be {not r[1]}"
 
     def test_is_muhurat_always_false(self) -> None:
         rows = generate_trading_days()
@@ -166,12 +159,8 @@ class TestSeedIntegration:
                 date(2005, 1, 3),
             )
             assert row is not None, "2005-01-03 should exist in trading_days"
-            assert row["is_trading_day"] is True, (
-                "2005-01-03 should be a trading day"
-            )
-            assert row["holiday_name"] is None, (
-                "2005-01-03 should have no holiday_name"
-            )
+            assert row["is_trading_day"] is True, "2005-01-03 should be a trading day"
+            assert row["holiday_name"] is None, "2005-01-03 should have no holiday_name"
 
             # Spot-check a known holiday
             row = await conn.fetchrow(

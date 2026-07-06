@@ -21,7 +21,9 @@ class FileWriter:
     Usage::
 
         writer = FileWriter()
-        path = await writer.write(dest=Path("/data/raw/20260306/bulk_06032026.csv"), data=b"...")
+        path = await writer.write(
+            dest=Path("/data/raw/20260306/bulk_06032026.csv"), data=b"..."
+        )
     """
 
     async def write(self: Self, *, dest: Path, data: bytes) -> Path:

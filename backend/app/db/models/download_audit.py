@@ -51,12 +51,8 @@ class DownloadAudit(Base):
     download_seconds: Mapped[Decimal | None] = mapped_column(
         Numeric(8, 2), nullable=True
     )
-    parse_seconds: Mapped[Decimal | None] = mapped_column(
-        Numeric(8, 2), nullable=True
-    )
-    load_seconds: Mapped[Decimal | None] = mapped_column(
-        Numeric(8, 2), nullable=True
-    )
+    parse_seconds: Mapped[Decimal | None] = mapped_column(Numeric(8, 2), nullable=True)
+    load_seconds: Mapped[Decimal | None] = mapped_column(Numeric(8, 2), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -70,4 +66,6 @@ class DownloadAudit(Base):
     )
 
     def __repr__(self) -> str:
-        return f"<DownloadAudit {self.trade_date} {self.file_key} [{self.status.value}]>"
+        return (
+            f"<DownloadAudit {self.trade_date} {self.file_key} [{self.status.value}]>"
+        )
