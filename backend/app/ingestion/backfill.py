@@ -1,3 +1,10 @@
+"""
+Backfill pipeline for historical NSE data.
+
+Usage:
+    uv run backfill --from 2005-01-01 --to today --concurrency 8
+"""
+
 import argparse
 import json
 import logging
