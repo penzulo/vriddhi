@@ -2,7 +2,8 @@ import logging
 from types import TracebackType
 from typing import Self
 
-import httpx
+from curl_cffi.requests import AsyncSession
+from curl_cffi.requests.exceptions import ConnectionError, HTTPError
 
 from app.ingestion.downloader.url_builder import COOKIE_SEED_URLS
 
@@ -14,32 +15,33 @@ _DEFAULT_HEADERS: dict[str, str] = {
         "AppleWebKit/537.36 (KHTML, like Gecko) "
         "Chrome/125.0.0.0 Safari/537.36"
     ),
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept": "application/json, text/plain, */*",
     "Accept-Language": "en-US,en;q=0.9",
     "Accept-Encoding": "gzip, deflate, br",
-    "Connection": "keep-alive",
+    "Referer": "https://www.nseindia.com/",
+    "X-Requested-With": "XMLHttpRequest",
 }
 """
 Browser-like headers required by NSE's anti-scraping layer.
 Requests without these return 403 regardless of cookie state.
 """
 
-_DEFAULT_TIMEOUT = httpx.Timeout(timeout=30.0, connect=10.0)
-_DEFAULT_LIMITS = httpx.Limits(max_connections=20, max_keepalive_connections=10)
+_DEFAULT_TIMEOUT: float = 30.0
 
 
 class NSESession:
     """
-    Async context manager wrapping a long-lived ``httpx.AsyncClient``
-    with NSE cookie management.
+    Async context manager wrapping a long-lived ``curl_cffi``
+    ``AsyncSession`` with Chrome impersonation for NSE's Akamai
+    bot-detection layer.
 
     Usage::
 
         async with NSESession() as session:
             response = await session.client.get(url)
 
-        # or with custom transport (tests):
-        async with NSESession(transport=httpx.MockTransport(handler)) as session:
+        # or with a pre-built client (tests):
+        async with NSESession(client=mock_client) as session:
             ...
 
     The session is not request-scoped. Create once per pipeline run
@@ -49,19 +51,17 @@ class NSESession:
     def __init__(
         self: Self,
         *,
-        timeout: httpx.Timeout = _DEFAULT_TIMEOUT,
-        limits: httpx.Limits = _DEFAULT_LIMITS,
-        transport: httpx.AsyncBaseTransport | None = None,
+        timeout: float = _DEFAULT_TIMEOUT,
+        client: AsyncSession | None = None,
     ) -> None:
         self._timeout = timeout
-        self._limits = limits
-        self._transport = transport
-        self._client: httpx.AsyncClient | None = None
+        self._injected_client = client
+        self._client: AsyncSession | None = None
 
     @property
-    def client(self: Self) -> httpx.AsyncClient:
+    def client(self: Self) -> AsyncSession:
         """
-        The live `httpx.AsyncClient`. Only valid inside the async context manager.
+        The live ``AsyncSession``. Only valid inside the async context manager.
         The fetcher uses this directly to issue HTTP requests.
         """
         if self._client is None:
@@ -74,21 +74,23 @@ class NSESession:
     async def refresh_cookies(self: Self) -> None:
         """
         Re-acquire NSE session cookies. Called by the fetcher on HTTP 403.
-        Hits the two seed URLs in sequence — NSE requires both for a valid session.
-        Errors here are logged and re-raised; the fetcher decides whether to retry.
+        Hits the seed URLs in sequence — NSE requires a valid session
+        before archive URLs will respond.
+        Errors here are logged; the caller decides whether to retry.
         """
         logger.debug("Refreshing NSE session cookies.")
         await self._acquire_cookies()
         logger.debug("NSE session cookies refreshed")
 
     async def __aenter__(self: Self) -> Self:
-        self._client = httpx.AsyncClient(
-            headers=_DEFAULT_HEADERS,
-            timeout=self._timeout,
-            limits=self._limits,
-            follow_redirects=True,
-            transport=self._transport,
-        )
+        if self._injected_client is not None:
+            self._client = self._injected_client
+        else:
+            self._client = AsyncSession(
+                impersonate="chrome120",
+                headers=_DEFAULT_HEADERS,
+                timeout=self._timeout,
+            )
         await self._acquire_cookies()
         return self
 
@@ -98,18 +100,24 @@ class NSESession:
         exc_val: BaseException | None,
         exc_tb: TracebackType | None,
     ) -> None:
-        if self._client is not None:
-            await self._client.aclose()
-            self._client = None
+        if self._injected_client is None and self._client is not None:
+            await self._client.close()
+        self._client = None
 
     async def _acquire_cookies(self) -> None:
         """
         Hits ``COOKIE_SEED_URLS`` in order to establish a valid NSE session.
-        NSE requires a visit to the main page and then /all-reports before
-        any archive URL will respond with 200.
+
+        NSE requires a visit to the main page or an API endpoint before
+        archive URLs will respond.  If all seeds return 403 (e.g. Akamai
+        bot-detection), a warning is logged and the caller proceeds anyway
+        — individual download requests may still succeed, and the fetcher's
+        ``_MAX_COOKIE_REFRESHES`` retry logic handles per-URL 403s.
         """
         if self._client is None:
             raise RuntimeError("_acquire_cookies called before client was created.")
+
+        all_blocked = True
 
         for url in COOKIE_SEED_URLS:
             try:
@@ -119,15 +127,25 @@ class NSESession:
                     "Cookie seed request OK.",
                     extra={"url": url, "status": response.status_code},
                 )
-            except httpx.HTTPStatusError as exc:
+                all_blocked = False
+            except HTTPError as exc:
                 logger.warning(
-                    "Cookie seed request returned non-2xx",
-                    extra={"url": url, "status": exc.response.status_code},
+                    "Cookie seed request returned non-2xx (%s) — URL: %s | "
+                    "response_headers: %s | body_preview: %.500s",
+                    exc.response.status_code if exc.response else "?",
+                    url,
+                    dict(exc.response.headers) if exc.response else {},
+                    exc.response.text if exc.response else "",
                 )
-                raise
-            except httpx.TransportError as exc:
+            except ConnectionError as exc:
                 logger.warning(
-                    "Cookie seed request failed (transport error).",
-                    extra={"url": url, "error": str(exc)},
+                    "Cookie seed request failed (connection error) — URL: %s | error: %s",
+                    url,
+                    exc,
                 )
-                raise
+
+        if all_blocked:
+            logger.warning(
+                "All cookie seed requests blocked — proceeding without session cookies. "
+                "Download requests may also return 403."
+            )

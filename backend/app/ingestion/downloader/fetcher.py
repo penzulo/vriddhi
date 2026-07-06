@@ -3,7 +3,7 @@ import logging
 from http import HTTPStatus as status
 from typing import Final, Self
 
-import httpx
+from curl_cffi.requests.exceptions import ConnectionError, Timeout
 
 from app.core.config import settings
 from app.core.exceptions import FetchError
@@ -120,9 +120,9 @@ class FileFetcher:
 
                 return response.content
             except FetchError:
-                raise  # Maybe 404 - propogate immediately without retry.
+                raise  # Maybe 404 - propagate immediately without retry.
 
-            except httpx.TimeoutException as exc:
+            except Timeout as exc:
                 logger.warning(
                     "Fetch timed out",
                     extra={"url": url, "attempt": attempt, "error": str(exc)},
@@ -130,12 +130,12 @@ class FileFetcher:
                 last_exc = FetchError(url=url, reason=f"Timeout: {exc}")
                 await self._backoff(attempt=attempt)
 
-            except httpx.TransportError as exc:
+            except ConnectionError as exc:
                 logger.warning(
-                    "Transport error on fetch.",
+                    "Connection error on fetch.",
                     extra={"url": url, "attempt": attempt, "error": str(exc)},
                 )
-                last_exc = FetchError(url=url, reason=f"Transport error: {exc}")
+                last_exc = FetchError(url=url, reason=f"Connection error: {exc}")
                 await self._backoff(attempt=attempt)
 
         raise last_exc or FetchError(url=url, reason="Exhausted retries.")

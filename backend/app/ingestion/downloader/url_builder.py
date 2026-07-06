@@ -4,12 +4,16 @@ from typing import Final
 from app.core.enums import FileKey
 
 BASE_ARCHIVE: Final[str] = "https://nsearchives.nseindia.com"
-BASE_ARCHIVE2: Final[str] = "https://archies.nseindia.com"
+BASE_ARCHIVE2: Final[str] = "https://archives.nseindia.com"
 BASE_MAIN: Final[str] = "https://www.nseindia.com"
 
 UDIFF_CUTOVER: Final[date] = date(2024, 7, 1)
 ETF_REFERER: Final[str] = f"{BASE_MAIN}/market-data/exchange-traded-funds-etf"
-COOKIE_SEED_URLS: Final = (BASE_MAIN, f"{BASE_MAIN}/all-reports")
+COOKIE_SEED_URLS: Final = (
+    f"{BASE_MAIN}/api/holiday-master?type=trading",
+    BASE_MAIN,
+    f"{BASE_MAIN}/all-reports",
+)
 
 
 class NSEUrlBuilder:

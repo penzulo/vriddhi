@@ -8,6 +8,7 @@ from typing import Literal
 from app.core.config import settings
 from app.core.enums import DownloadStatus, FileKey
 from app.core.exceptions import BadZipError, FetchError
+from app.db.session import async_session
 from app.ingestion.downloader.calendar_repository import TradingCalendarRepository
 from app.ingestion.downloader.extractor import EXTRACTED_SUBDIR, FileExtractor
 from app.ingestion.downloader.fetcher import FileFetcher
@@ -88,21 +89,22 @@ class DownloadService:
         *,
         start: date,
         end: date,
-        segment: Literal["cm", "fo", "cd"] = "cm",
+        segment: Literal["cm", "fo"] = "cm",
     ) -> list[EodDownloadSummary]:
         """
         Downloads EoD files for all missing trading days in ``[start, end]``.
 
-        Fetches only dates absent from ``cm_eod`` (via
+        Fetches only dates absent from the segment's reference table (via
         ``calendar.get_missing_dates``) so the backfill is resumable —
         re-running after a crash picks up exactly where it stopped.
 
         Concurrency is bounded by ``settings.PIPELINE_CONCURRENCY`` to
         avoid overwhelming NSE's servers.
         """
-        missing = await self._calendar.get_missing_dates(
-            start=start, end=end, segment=segment
-        )
+        async with async_session() as session:
+            missing = await self._calendar.get_missing_dates(
+                session=session, start=start, end=end, segment=segment
+            )
 
         if not missing:
             logger.info(

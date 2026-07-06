@@ -1,92 +1,85 @@
 from datetime import date
-from typing import Final, Literal, Self
+from typing import Final, Literal
 
-import asyncpg
+from sqlalchemy import exists, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-_SEGMENT_META: Final[dict[str, tuple[str, str]]] = {
-    "cm": ("cm_closed", "cm_eod"),
-    "fo": ("fo_closed", "fo_eod"),
-    "cd": ("cd_closed", "cd_eod"),
+from app.db.models.cm_eod import CmEod
+from app.db.models.fo_eod import FoEod
+from app.db.models.trading_day import TradingDay
+
+_ModelT = type[CmEod] | type[FoEod]
+
+_SEGMENT_META: Final[dict[str, tuple[str, _ModelT]]] = {
+    "cm": ("cm_closed", CmEod),
+    "fo": ("fo_closed", FoEod),
 }
 
 
+def _get_model(segment: str) -> _ModelT:
+    try:
+        return _SEGMENT_META[segment][1]
+    except KeyError:
+        raise ValueError(f"Unknown segment {segment!r}.") from None
+
+
 class TradingCalendarRepository:
-    """
-    Read-only queries against the ``trading_days`` table.
-    Injected into ``DownloadService`` — never instantiated inside the service itself.
-    """
+    """Read-only calendar queries. All methods are static — inject session per call."""
 
-    def __init__(self: Self, *, conn: asyncpg.Connection) -> None:
-        self._conn = conn
-
+    @staticmethod
     async def get_trading_days(
-        self: Self,
         *,
+        session: AsyncSession,
         start: date,
         end: date,
-        segment: Literal["cm", "fo", "cd"] = "cm",
+        segment: Literal["cm", "fo"] = "cm",
     ) -> list[date]:
-        """
-        Returns all trading days in ``[start, end]`` inclusive for ``segment``.
-        """
-        closed_col, _ = _SEGMENT_META[segment]
-        rows = await self._conn.fetch(
-            f"""
-            SELECT trade_date
-            FROM   trading_days
-            WHERE  is_trading_day = true
-            AND    {closed_col} = false
-            AND    trade_date BETWEEN $1 AND $2
-            ORDER  BY trade_date
-            """,
-            start,
-            end,
+        closed_col = _SEGMENT_META[segment][0]
+        rows = await session.execute(
+            select(TradingDay.trade_date)
+            .where(
+                TradingDay.is_trading_day,
+                ~getattr(TradingDay, closed_col),
+                TradingDay.trade_date.between(start, end),
+            )
+            .order_by(TradingDay.trade_date)
         )
-        return [row["trade_date"] for row in rows]
+        return [row[0] for row in rows]
 
+    @staticmethod
     async def get_missing_dates(
-        self: Self,
         *,
+        session: AsyncSession,
         start: date,
         end: date,
-        segment: Literal["cm", "fo", "cd"] = "cm",
+        segment: Literal["cm", "fo"] = "cm",
     ) -> list[date]:
-        """
-        Returns trading days in ``[start, end]`` that have no rows in the
-        segment's reference table. Resumable — re-running after a crash
-        picks up exactly where it stopped.
-        """
-        closed_col, ref_table = _SEGMENT_META[segment]
-        rows = await self._conn.fetch(
-            f"""
-            SELECT td.trade_date
-            FROM   trading_days td
-            LEFT   JOIN {ref_table} ref
-                   ON ref.trade_date = td.trade_date
-            WHERE  td.is_trading_day = true
-            AND    td.{closed_col} = false
-            AND    td.trade_date BETWEEN $1 AND $2
-            AND    ref.trade_date IS NULL
-            ORDER  BY td.trade_date
-            """,
-            start,
-            end,
-        )
-        return [row["trade_date"] for row in rows]
+        closed_col = _SEGMENT_META[segment][0]
+        model = _get_model(segment)
 
-    async def is_trading_day(self: Self, *, trade_date: date) -> bool:
-        """
-        Returns `True` if `trade_date` is a trading day.
-        Used by the daily scheduler before attempting a download.
-        """
-        row = await self._conn.fetchrow(
-            """
-            SELECT is_trading_day
-            FROM trading_days
-            WHERE trade_date = $1;
-            """,
-            trade_date,
+        subq = (
+            select(model.trade_date)
+            .where(model.trade_date == TradingDay.trade_date)
+            .correlate(TradingDay)
         )
-        if row is None:
-            return False
-        return bool(row["is_trading_day"])
+
+        rows = await session.execute(
+            select(TradingDay.trade_date)
+            .where(
+                TradingDay.is_trading_day,
+                ~getattr(TradingDay, closed_col),
+                TradingDay.trade_date.between(start, end),
+                ~exists(subq),
+            )
+            .order_by(TradingDay.trade_date)
+        )
+        return [row[0] for row in rows]
+
+    @staticmethod
+    async def is_trading_day(
+        *,
+        session: AsyncSession,
+        trade_date: date,
+    ) -> bool:
+        row = await session.get(TradingDay, trade_date)
+        return row.is_trading_day if row else False
