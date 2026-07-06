@@ -5,6 +5,8 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import ClassVar, Self
 
+import pandas as pd
+
 from app.core.enums import FileKey
 from app.ingestion.parsers.models import ParseResult
 
@@ -94,3 +96,20 @@ class BaseParser(ABC):
             return date.fromisoformat(s)
         except ValueError, TypeError:
             return None
+
+
+# ---------------------------------------------------------------------------
+# Shared Series-level coercion helpers
+# ---------------------------------------------------------------------------
+
+
+def to_decimal(col: pd.Series) -> pd.Series:
+    """Parse a string Series into ``Decimal`` objects (``object`` dtype)."""
+    numeric = pd.to_numeric(col.str.strip(), errors="coerce")
+    return numeric.map(lambda x: Decimal(str(x)) if pd.notna(x) else None)
+
+
+def to_int(col: pd.Series) -> pd.Series:
+    """Parse a string Series into ``int``, filling unparseable values with 0."""
+    numeric = pd.to_numeric(col.str.strip(), errors="coerce")
+    return numeric.fillna(0).astype(int)

@@ -2,31 +2,16 @@ import asyncio
 import logging
 from collections.abc import Sequence
 from datetime import date
-from decimal import Decimal
 from pathlib import Path
 from typing import ClassVar, Final, override
 
 import pandas as pd
 
 from app.core.enums import FileKey
-from app.ingestion.parsers.base import BaseParser
+from app.ingestion.parsers.base import BaseParser, to_decimal, to_int
 from app.ingestion.parsers.models import ParseResult
 
 logger = logging.getLogger(__name__)
-
-
-def _to_decimal(col: pd.Series) -> pd.Series:
-    """Parse a string Series into ``Decimal`` objects (``object`` dtype)."""
-    numeric = pd.to_numeric(col.str.strip(), errors="coerce")
-    return numeric.map(
-        lambda x: Decimal(str(x)) if pd.notna(x) else None
-    )
-
-
-def _to_int(col: pd.Series) -> pd.Series:
-    """Parse a string Series into ``int``, filling unparseable values with 0."""
-    numeric = pd.to_numeric(col.str.strip(), errors="coerce")
-    return numeric.fillna(0).astype(int)
 
 # UDiFF column names as published by NSE (ISO 20022 market practice)
 UDIFF_COLUMNS: Final[frozenset[str]] = frozenset(
@@ -150,12 +135,12 @@ class CmBhavcopyParser(BaseParser):
             ("LastPric", "last_price"),
             ("SttlmPric", "vwap"),
         ]:
-            result[tgt_col] = _to_decimal(filtered[src_col])
+            result[tgt_col] = to_decimal(filtered[src_col])
 
         # Integer columns
-        result["volume"] = _to_int(filtered["TtlTradgVol"])
-        result["turnover"] = _to_decimal(filtered["TtlTrfVal"])
-        result["trades"] = _to_int(filtered["TtlNbOfTxsExctd"])
+        result["volume"] = to_int(filtered["TtlTradgVol"])
+        result["turnover"] = to_decimal(filtered["TtlTrfVal"])
+        result["trades"] = to_int(filtered["TtlNbOfTxsExctd"])
 
         # ── Reject invalid rows ────────────────────────────────────────
         empty_symbol = result["symbol"] == ""
