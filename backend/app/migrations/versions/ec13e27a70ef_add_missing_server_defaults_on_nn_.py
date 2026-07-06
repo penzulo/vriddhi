@@ -35,26 +35,14 @@ def upgrade() -> None:
         "total_long",
         "total_short",
     ):
-        op.execute(
-            f"ALTER TABLE fo_participant_oi ALTER COLUMN {col} SET DEFAULT 0"
-        )
+        op.execute(f"ALTER TABLE fo_participant_oi ALTER COLUMN {col} SET DEFAULT 0")
 
     # ingestion_log — int / bigint counters
-    op.execute(
-        "ALTER TABLE ingestion_log ALTER COLUMN rows_downloaded SET DEFAULT 0"
-    )
-    op.execute(
-        "ALTER TABLE ingestion_log ALTER COLUMN rows_inserted SET DEFAULT 0"
-    )
-    op.execute(
-        "ALTER TABLE ingestion_log ALTER COLUMN rows_skipped SET DEFAULT 0"
-    )
-    op.execute(
-        "ALTER TABLE ingestion_log ALTER COLUMN rows_rejected SET DEFAULT 0"
-    )
-    op.execute(
-        "ALTER TABLE ingestion_log ALTER COLUMN file_size_bytes SET DEFAULT 0"
-    )
+    op.execute("ALTER TABLE ingestion_log ALTER COLUMN rows_downloaded SET DEFAULT 0")
+    op.execute("ALTER TABLE ingestion_log ALTER COLUMN rows_inserted SET DEFAULT 0")
+    op.execute("ALTER TABLE ingestion_log ALTER COLUMN rows_skipped SET DEFAULT 0")
+    op.execute("ALTER TABLE ingestion_log ALTER COLUMN rows_rejected SET DEFAULT 0")
+    op.execute("ALTER TABLE ingestion_log ALTER COLUMN file_size_bytes SET DEFAULT 0")
 
 
 def downgrade() -> None:
@@ -63,9 +51,7 @@ def downgrade() -> None:
         "has_block_deal",
         "has_short_selling",
     ):
-        op.execute(
-            f"ALTER TABLE cm_eod ALTER COLUMN {col} DROP DEFAULT"
-        )
+        op.execute(f"ALTER TABLE cm_eod ALTER COLUMN {col} DROP DEFAULT")
 
     op.execute("ALTER TABLE fo_eod ALTER COLUMN is_in_ban DROP DEFAULT")
 
@@ -79,9 +65,7 @@ def downgrade() -> None:
         "total_long",
         "total_short",
     ):
-        op.execute(
-            f"ALTER TABLE fo_participant_oi ALTER COLUMN {col} DROP DEFAULT"
-        )
+        op.execute(f"ALTER TABLE fo_participant_oi ALTER COLUMN {col} DROP DEFAULT")
 
     for col in (
         "rows_downloaded",
@@ -90,6 +74,4 @@ def downgrade() -> None:
         "rows_rejected",
         "file_size_bytes",
     ):
-        op.execute(
-            f"ALTER TABLE ingestion_log ALTER COLUMN {col} DROP DEFAULT"
-        )
+        op.execute(f"ALTER TABLE ingestion_log ALTER COLUMN {col} DROP DEFAULT")

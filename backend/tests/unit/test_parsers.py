@@ -244,18 +244,10 @@ POI_HEADER = (
     "Option Put Short,Total Long,Total Short"
 )
 
-POI_FII = (
-    "2026-03-06,FII,100000,50000,20000,15000,10000,8000,130000,73000"
-)
-POI_DII = (
-    "2026-03-06,DII,80000,40000,15000,10000,12000,9000,107000,59000"
-)
-POI_PRO = (
-    "2026-03-06,PRO,50000,30000,8000,6000,5000,4000,63000,40000"
-)
-POI_CLIENT = (
-    "2026-03-06,CLIENT,40000,20000,10000,8000,7000,5000,57000,33000"
-)
+POI_FII = "2026-03-06,FII,100000,50000,20000,15000,10000,8000,130000,73000"
+POI_DII = "2026-03-06,DII,80000,40000,15000,10000,12000,9000,107000,59000"
+POI_PRO = "2026-03-06,PRO,50000,30000,8000,6000,5000,4000,63000,40000"
+POI_CLIENT = "2026-03-06,CLIENT,40000,20000,10000,8000,7000,5000,57000,33000"
 
 POI_VALID_CSV = "\n".join([POI_HEADER, POI_FII, POI_DII, POI_PRO, POI_CLIENT])
 
@@ -353,9 +345,7 @@ def _write_idx_csv(tmp_path: Path, content: str) -> Path:
 class TestIndexSnapshotParser:
     async def test_parse_valid_csv(self, tmp_path: Path) -> None:
         path = _write_idx_csv(tmp_path, IDX_VALID_CSV)
-        result = await IndexSnapshotParser().parse(
-            path, trade_date=date(2026, 3, 6)
-        )
+        result = await IndexSnapshotParser().parse(path, trade_date=date(2026, 3, 6))
 
         assert result.trade_date == date(2026, 3, 6)
         assert result.total_rows == 2
@@ -374,17 +364,13 @@ class TestIndexSnapshotParser:
         csv = IDX_VALID_CSV.replace("Closing Index Value,", "")
         path = _write_idx_csv(tmp_path, csv)
         with pytest.raises(ValueError, match="missing columns"):
-            await IndexSnapshotParser().parse(
-                path, trade_date=date(2026, 3, 6)
-            )
+            await IndexSnapshotParser().parse(path, trade_date=date(2026, 3, 6))
 
     async def test_parse_empty_name_rejected(self, tmp_path: Path) -> None:
         bad_row = IDX_NIFTY.replace("NIFTY 50,", ",")
         csv = IDX_HEADER + "\n" + bad_row
         path = _write_idx_csv(tmp_path, csv)
-        result = await IndexSnapshotParser().parse(
-            path, trade_date=date(2026, 3, 6)
-        )
+        result = await IndexSnapshotParser().parse(path, trade_date=date(2026, 3, 6))
 
         assert result.rejected_rows == 1
         assert result.inserted_rows == 0
@@ -393,18 +379,14 @@ class TestIndexSnapshotParser:
         row = IDX_NIFTY.replace("22050.00,21980.00", ",21980.00")
         csv = IDX_HEADER + "\n" + row
         path = _write_idx_csv(tmp_path, csv)
-        result = await IndexSnapshotParser().parse(
-            path, trade_date=date(2026, 3, 6)
-        )
+        result = await IndexSnapshotParser().parse(path, trade_date=date(2026, 3, 6))
 
         assert result.rejected_rows == 1
         assert result.inserted_rows == 0
 
     async def test_parse_output_values(self, tmp_path: Path) -> None:
         path = _write_idx_csv(tmp_path, IDX_VALID_CSV)
-        result = await IndexSnapshotParser().parse(
-            path, trade_date=date(2026, 3, 6)
-        )
+        result = await IndexSnapshotParser().parse(path, trade_date=date(2026, 3, 6))
 
         row = result.df[result.df["index_name"] == "NIFTY 50"].iloc[0]
         assert row["open"] == Decimal("22000.00")

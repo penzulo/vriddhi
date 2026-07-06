@@ -63,9 +63,7 @@ class IndexSnapshotParser(BaseParser):
     ) -> ParseResult:
         logger.info("Parsing index snapshot: %s", path.name)
 
-        raw = await asyncio.to_thread(
-            pd.read_csv, path, dtype=str, na_filter=False
-        )
+        raw = await asyncio.to_thread(pd.read_csv, path, dtype=str, na_filter=False)
         assert isinstance(raw, pd.DataFrame)
         total_rows = len(raw)
 

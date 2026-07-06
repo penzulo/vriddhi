@@ -15,24 +15,26 @@ class TestCmEodLoader:
     """End-to-end: DataFrame → ``cm_eod`` table via ``CmEodLoader``."""
 
     async def test_load_inserts_rows(self, asyncpg_conn) -> None:
-        df = pd.DataFrame({
-            "symbol": ["RELIANCE", "TCS"],
-            "trade_date": date(2026, 3, 6),
-            "open": [Decimal("1230.50"), Decimal("3500.00")],
-            "high": [Decimal("1250.00"), Decimal("3520.00")],
-            "low": [Decimal("1225.00"), Decimal("3480.00")],
-            "close": [Decimal("1245.75"), Decimal("3510.50")],
-            "prev_close": [Decimal("1235.00"), Decimal("3495.00")],
-            "last_price": [Decimal("1244.00"), Decimal("3510.00")],
-            "vwap": [Decimal("1245.00"), Decimal("3510.00")],
-            "volume": [2_500_000, 500_000],
-            "turnover": [Decimal("3100000000.00"), Decimal("1755000000.00")],
-            "trades": [15000, 8000],
-            "delivery_qty": [500_000, 100_000],
-            "delivery_pct": [Decimal("20.00"), Decimal("20.00")],
-            "week52_high": [Decimal("1500.00"), Decimal("3600.00")],
-            "week52_low": [Decimal("1100.00"), Decimal("3200.00")],
-        })
+        df = pd.DataFrame(
+            {
+                "symbol": ["RELIANCE", "TCS"],
+                "trade_date": date(2026, 3, 6),
+                "open": [Decimal("1230.50"), Decimal("3500.00")],
+                "high": [Decimal("1250.00"), Decimal("3520.00")],
+                "low": [Decimal("1225.00"), Decimal("3480.00")],
+                "close": [Decimal("1245.75"), Decimal("3510.50")],
+                "prev_close": [Decimal("1235.00"), Decimal("3495.00")],
+                "last_price": [Decimal("1244.00"), Decimal("3510.00")],
+                "vwap": [Decimal("1245.00"), Decimal("3510.00")],
+                "volume": [2_500_000, 500_000],
+                "turnover": [Decimal("3100000000.00"), Decimal("1755000000.00")],
+                "trades": [15000, 8000],
+                "delivery_qty": [500_000, 100_000],
+                "delivery_pct": [Decimal("20.00"), Decimal("20.00")],
+                "week52_high": [Decimal("1500.00"), Decimal("3600.00")],
+                "week52_low": [Decimal("1100.00"), Decimal("3200.00")],
+            }
+        )
         result = ParseResult(
             trade_date=date(2026, 3, 6),
             df=df,
@@ -56,21 +58,23 @@ class TestCmEodLoader:
 
     async def test_load_idempotent(self, asyncpg_conn) -> None:
         """Loading the same data twice produces one copy."""
-        df = pd.DataFrame({
-            "symbol": ["RELIANCE"],
-            "trade_date": date(2026, 3, 6),
-            "open": [Decimal("100.00")],
-            "high": [Decimal("110.00")],
-            "low": [Decimal("90.00")],
-            "close": [Decimal("105.00")],
-            "prev_close": [Decimal("100.00")],
-            "last_price": [Decimal("104.00")],
-            "vwap": [Decimal("103.00")],
-            "volume": [1000],
-            "turnover": [Decimal("100000.00")],
-            "trades": [500],
-            "delivery_qty": [200],
-        })
+        df = pd.DataFrame(
+            {
+                "symbol": ["RELIANCE"],
+                "trade_date": date(2026, 3, 6),
+                "open": [Decimal("100.00")],
+                "high": [Decimal("110.00")],
+                "low": [Decimal("90.00")],
+                "close": [Decimal("105.00")],
+                "prev_close": [Decimal("100.00")],
+                "last_price": [Decimal("104.00")],
+                "vwap": [Decimal("103.00")],
+                "volume": [1000],
+                "turnover": [Decimal("100000.00")],
+                "trades": [500],
+                "delivery_qty": [200],
+            }
+        )
         result = ParseResult(
             trade_date=date(2026, 3, 6),
             df=df,
@@ -91,21 +95,23 @@ class TestCmEodLoader:
         assert count == 1
 
     async def test_load_empty_dataframe(self, asyncpg_conn) -> None:
-        df = pd.DataFrame({
-            "symbol": pd.Series([], dtype=str),
-            "trade_date": pd.Series([], dtype=object),
-            "open": pd.Series([], dtype=object),
-            "high": pd.Series([], dtype=object),
-            "low": pd.Series([], dtype=object),
-            "close": pd.Series([], dtype=object),
-            "prev_close": pd.Series([], dtype=object),
-            "last_price": pd.Series([], dtype=object),
-            "vwap": pd.Series([], dtype=object),
-            "volume": pd.Series([], dtype=int),
-            "turnover": pd.Series([], dtype=object),
-            "trades": pd.Series([], dtype=int),
-            "delivery_qty": pd.Series([], dtype=int),
-        })
+        df = pd.DataFrame(
+            {
+                "symbol": pd.Series([], dtype=str),
+                "trade_date": pd.Series([], dtype=object),
+                "open": pd.Series([], dtype=object),
+                "high": pd.Series([], dtype=object),
+                "low": pd.Series([], dtype=object),
+                "close": pd.Series([], dtype=object),
+                "prev_close": pd.Series([], dtype=object),
+                "last_price": pd.Series([], dtype=object),
+                "vwap": pd.Series([], dtype=object),
+                "volume": pd.Series([], dtype=int),
+                "turnover": pd.Series([], dtype=object),
+                "trades": pd.Series([], dtype=int),
+                "delivery_qty": pd.Series([], dtype=int),
+            }
+        )
         result = ParseResult(
             trade_date=date(2026, 3, 6),
             df=df,
@@ -119,21 +125,23 @@ class TestCmEodLoader:
         assert rows == 0
 
     async def test_load_writes_audit(self, asyncpg_conn) -> None:
-        df = pd.DataFrame({
-            "symbol": ["RELIANCE"],
-            "trade_date": date(2026, 3, 6),
-            "open": [Decimal("100.00")],
-            "high": [Decimal("110.00")],
-            "low": [Decimal("90.00")],
-            "close": [Decimal("105.00")],
-            "prev_close": [Decimal("100.00")],
-            "last_price": [Decimal("104.00")],
-            "vwap": [Decimal("103.00")],
-            "volume": [1000],
-            "turnover": [Decimal("100000.00")],
-            "trades": [500],
-            "delivery_qty": [200],
-        })
+        df = pd.DataFrame(
+            {
+                "symbol": ["RELIANCE"],
+                "trade_date": date(2026, 3, 6),
+                "open": [Decimal("100.00")],
+                "high": [Decimal("110.00")],
+                "low": [Decimal("90.00")],
+                "close": [Decimal("105.00")],
+                "prev_close": [Decimal("100.00")],
+                "last_price": [Decimal("104.00")],
+                "vwap": [Decimal("103.00")],
+                "volume": [1000],
+                "turnover": [Decimal("100000.00")],
+                "trades": [500],
+                "delivery_qty": [200],
+            }
+        )
         result = ParseResult(
             trade_date=date(2026, 3, 6),
             df=df,
@@ -159,27 +167,29 @@ class TestCmEodLoader:
 
 class TestFoEodLoader:
     async def test_load_futures_and_options(self, asyncpg_conn) -> None:
-        df = pd.DataFrame({
-            "symbol": ["NIFTY", "RELIANCE"],
-            "trade_date": date(2026, 3, 6),
-            "expiry_date": date(2026, 4, 30),
-            "option_type": [None, OptionType.CE],
-            "strike_price": [Decimal("0"), Decimal("2500.00")],
-            "instrument_type": ["FUTIDX", "OPTSTK"],
-            "open": [Decimal("22000.00"), Decimal("150.00")],
-            "high": [Decimal("22100.00"), Decimal("160.00")],
-            "low": [Decimal("21900.00"), Decimal("145.00")],
-            "close": [Decimal("22050.00"), Decimal("155.00")],
-            "settle_price": [Decimal("22050.00"), Decimal("155.00")],
-            "prev_close": [Decimal("21980.00"), Decimal("148.00")],
-            "volume": [500000, 100000],
-            "turnover": [Decimal("11000000000.00"), Decimal("15500000.00")],
-            "open_interest": [100000, 50000],
-            "oi_change": [5000, -2000],
-            "underlying_close": [Decimal("22000.00"), Decimal("2200.00")],
-            "span_margin": [Decimal("1000000.00"), Decimal("800000.00")],
-            "exposure_margin": [Decimal("500000.00"), Decimal("400000.00")],
-        })
+        df = pd.DataFrame(
+            {
+                "symbol": ["NIFTY", "RELIANCE"],
+                "trade_date": date(2026, 3, 6),
+                "expiry_date": date(2026, 4, 30),
+                "option_type": [None, OptionType.CE],
+                "strike_price": [Decimal("0"), Decimal("2500.00")],
+                "instrument_type": ["FUTIDX", "OPTSTK"],
+                "open": [Decimal("22000.00"), Decimal("150.00")],
+                "high": [Decimal("22100.00"), Decimal("160.00")],
+                "low": [Decimal("21900.00"), Decimal("145.00")],
+                "close": [Decimal("22050.00"), Decimal("155.00")],
+                "settle_price": [Decimal("22050.00"), Decimal("155.00")],
+                "prev_close": [Decimal("21980.00"), Decimal("148.00")],
+                "volume": [500000, 100000],
+                "turnover": [Decimal("11000000000.00"), Decimal("15500000.00")],
+                "open_interest": [100000, 50000],
+                "oi_change": [5000, -2000],
+                "underlying_close": [Decimal("22000.00"), Decimal("2200.00")],
+                "span_margin": [Decimal("1000000.00"), Decimal("800000.00")],
+                "exposure_margin": [Decimal("500000.00"), Decimal("400000.00")],
+            }
+        )
         result = ParseResult(
             trade_date=date(2026, 3, 6),
             df=df,
@@ -206,23 +216,25 @@ class TestFoEodLoader:
 
 class TestParticipantOiLoader:
     async def test_load_all_participants(self, asyncpg_conn) -> None:
-        df = pd.DataFrame({
-            "trade_date": date(2026, 3, 6),
-            "participant": [
-                ParticipantType.FII,
-                ParticipantType.DII,
-                ParticipantType.PRO,
-                ParticipantType.CLIENT,
-            ],
-            "future_long": [100000, 80000, 50000, 40000],
-            "future_short": [50000, 40000, 30000, 20000],
-            "option_call_long": [20000, 15000, 8000, 10000],
-            "option_call_short": [15000, 10000, 6000, 8000],
-            "option_put_long": [10000, 12000, 5000, 7000],
-            "option_put_short": [8000, 9000, 4000, 5000],
-            "total_long": [130000, 107000, 63000, 57000],
-            "total_short": [73000, 59000, 40000, 33000],
-        })
+        df = pd.DataFrame(
+            {
+                "trade_date": date(2026, 3, 6),
+                "participant": [
+                    ParticipantType.FII,
+                    ParticipantType.DII,
+                    ParticipantType.PRO,
+                    ParticipantType.CLIENT,
+                ],
+                "future_long": [100000, 80000, 50000, 40000],
+                "future_short": [50000, 40000, 30000, 20000],
+                "option_call_long": [20000, 15000, 8000, 10000],
+                "option_call_short": [15000, 10000, 6000, 8000],
+                "option_put_long": [10000, 12000, 5000, 7000],
+                "option_put_short": [8000, 9000, 4000, 5000],
+                "total_long": [130000, 107000, 63000, 57000],
+                "total_short": [73000, 59000, 40000, 33000],
+            }
+        )
         result = ParseResult(
             trade_date=date(2026, 3, 6),
             df=df,
@@ -244,18 +256,20 @@ class TestParticipantOiLoader:
         assert db_rows[0]["future_long"] == 40000
 
     async def test_load_idempotent(self, asyncpg_conn) -> None:
-        df = pd.DataFrame({
-            "trade_date": date(2026, 3, 6),
-            "participant": [ParticipantType.FII],
-            "future_long": [100000],
-            "future_short": [50000],
-            "option_call_long": [20000],
-            "option_call_short": [15000],
-            "option_put_long": [10000],
-            "option_put_short": [8000],
-            "total_long": [130000],
-            "total_short": [73000],
-        })
+        df = pd.DataFrame(
+            {
+                "trade_date": date(2026, 3, 6),
+                "participant": [ParticipantType.FII],
+                "future_long": [100000],
+                "future_short": [50000],
+                "option_call_long": [20000],
+                "option_call_short": [15000],
+                "option_put_long": [10000],
+                "option_put_short": [8000],
+                "total_long": [130000],
+                "total_short": [73000],
+            }
+        )
         result = ParseResult(
             trade_date=date(2026, 3, 6),
             df=df,
@@ -278,22 +292,24 @@ class TestParticipantOiLoader:
 
 class TestIndexSnapshotLoader:
     async def test_load_multiple_indices(self, asyncpg_conn) -> None:
-        df = pd.DataFrame({
-            "trade_date": date(2026, 3, 6),
-            "index_name": ["NIFTY 50", "BANKNIFTY"],
-            "open": [Decimal("22000.00"), Decimal("48000.00")],
-            "high": [Decimal("22100.00"), Decimal("48500.00")],
-            "low": [Decimal("21900.00"), Decimal("47800.00")],
-            "close": [Decimal("22050.00"), Decimal("48300.00")],
-            "prev_close": [Decimal("21980.00"), Decimal("48200.00")],
-            "change_pts": [Decimal("70.00"), Decimal("100.00")],
-            "change_pct": [Decimal("0.32"), Decimal("0.21")],
-            "volume": [500000000, 200000000],
-            "turnover": [Decimal("110000000000.00"), Decimal("96000000000.00")],
-            "pe_ratio": [Decimal("22.50"), Decimal("18.50")],
-            "pb_ratio": [Decimal("3.80"), Decimal("2.90")],
-            "div_yield": [Decimal("1.20"), Decimal("0.80")],
-        })
+        df = pd.DataFrame(
+            {
+                "trade_date": date(2026, 3, 6),
+                "index_name": ["NIFTY 50", "BANKNIFTY"],
+                "open": [Decimal("22000.00"), Decimal("48000.00")],
+                "high": [Decimal("22100.00"), Decimal("48500.00")],
+                "low": [Decimal("21900.00"), Decimal("47800.00")],
+                "close": [Decimal("22050.00"), Decimal("48300.00")],
+                "prev_close": [Decimal("21980.00"), Decimal("48200.00")],
+                "change_pts": [Decimal("70.00"), Decimal("100.00")],
+                "change_pct": [Decimal("0.32"), Decimal("0.21")],
+                "volume": [500000000, 200000000],
+                "turnover": [Decimal("110000000000.00"), Decimal("96000000000.00")],
+                "pe_ratio": [Decimal("22.50"), Decimal("18.50")],
+                "pb_ratio": [Decimal("3.80"), Decimal("2.90")],
+                "div_yield": [Decimal("1.20"), Decimal("0.80")],
+            }
+        )
         result = ParseResult(
             trade_date=date(2026, 3, 6),
             df=df,
@@ -307,8 +323,7 @@ class TestIndexSnapshotLoader:
         assert rows == 2
 
         db_rows = await asyncpg_conn.fetch(
-            "SELECT index_name, close, pe_ratio "
-            "FROM index_snapshot ORDER BY index_name"
+            "SELECT index_name, close, pe_ratio FROM index_snapshot ORDER BY index_name"
         )
         assert len(db_rows) == 2
         assert db_rows[0]["close"] == Decimal("48300.00")
@@ -316,22 +331,24 @@ class TestIndexSnapshotLoader:
         assert db_rows[1]["index_name"] == "NIFTY 50"
 
     async def test_load_idempotent(self, asyncpg_conn) -> None:
-        df = pd.DataFrame({
-            "trade_date": date(2026, 3, 6),
-            "index_name": ["NIFTY 50"],
-            "open": [Decimal("22000.00")],
-            "high": [Decimal("22100.00")],
-            "low": [Decimal("21900.00")],
-            "close": [Decimal("22050.00")],
-            "prev_close": [Decimal("21980.00")],
-            "change_pts": [Decimal("70.00")],
-            "change_pct": [Decimal("0.32")],
-            "volume": [500000000],
-            "turnover": [Decimal("110000000000.00")],
-            "pe_ratio": [Decimal("22.50")],
-            "pb_ratio": [Decimal("3.80")],
-            "div_yield": [Decimal("1.20")],
-        })
+        df = pd.DataFrame(
+            {
+                "trade_date": date(2026, 3, 6),
+                "index_name": ["NIFTY 50"],
+                "open": [Decimal("22000.00")],
+                "high": [Decimal("22100.00")],
+                "low": [Decimal("21900.00")],
+                "close": [Decimal("22050.00")],
+                "prev_close": [Decimal("21980.00")],
+                "change_pts": [Decimal("70.00")],
+                "change_pct": [Decimal("0.32")],
+                "volume": [500000000],
+                "turnover": [Decimal("110000000000.00")],
+                "pe_ratio": [Decimal("22.50")],
+                "pb_ratio": [Decimal("3.80")],
+                "div_yield": [Decimal("1.20")],
+            }
+        )
         result = ParseResult(
             trade_date=date(2026, 3, 6),
             df=df,
@@ -356,21 +373,23 @@ class TestAuditUpsertNoPriorRow:
     """When no ``ingestion_log`` row exists, the loader should INSERT one."""
 
     async def test_upsert_creates_row_when_missing(self, asyncpg_conn) -> None:
-        df = pd.DataFrame({
-            "symbol": ["TEST"],
-            "trade_date": date(2026, 3, 6),
-            "open": [Decimal("100.00")],
-            "high": [Decimal("110.00")],
-            "low": [Decimal("90.00")],
-            "close": [Decimal("105.00")],
-            "prev_close": [Decimal("100.00")],
-            "last_price": [Decimal("104.00")],
-            "vwap": [Decimal("103.00")],
-            "volume": [1000],
-            "turnover": [Decimal("100000.00")],
-            "trades": [500],
-            "delivery_qty": [200],
-        })
+        df = pd.DataFrame(
+            {
+                "symbol": ["TEST"],
+                "trade_date": date(2026, 3, 6),
+                "open": [Decimal("100.00")],
+                "high": [Decimal("110.00")],
+                "low": [Decimal("90.00")],
+                "close": [Decimal("105.00")],
+                "prev_close": [Decimal("100.00")],
+                "last_price": [Decimal("104.00")],
+                "vwap": [Decimal("103.00")],
+                "volume": [1000],
+                "turnover": [Decimal("100000.00")],
+                "trades": [500],
+                "delivery_qty": [200],
+            }
+        )
         result = ParseResult(
             trade_date=date(2026, 3, 6),
             df=df,
@@ -392,38 +411,42 @@ class TestAuditUpsertNoPriorRow:
 
     async def test_upsert_updates_existing(self, asyncpg_conn) -> None:
         """Insert two different loads; audit should have one row (updated)."""
-        df1 = pd.DataFrame({
-            "symbol": ["A"],
-            "trade_date": date(2026, 3, 6),
-            "open": [Decimal("100.00")],
-            "high": [Decimal("110.00")],
-            "low": [Decimal("90.00")],
-            "close": [Decimal("105.00")],
-            "prev_close": [Decimal("100.00")],
-            "last_price": [Decimal("104.00")],
-            "vwap": [Decimal("103.00")],
-            "volume": [1000],
-            "turnover": [Decimal("100000.00")],
-            "trades": [500],
-            "delivery_qty": [200],
-        })
+        df1 = pd.DataFrame(
+            {
+                "symbol": ["A"],
+                "trade_date": date(2026, 3, 6),
+                "open": [Decimal("100.00")],
+                "high": [Decimal("110.00")],
+                "low": [Decimal("90.00")],
+                "close": [Decimal("105.00")],
+                "prev_close": [Decimal("100.00")],
+                "last_price": [Decimal("104.00")],
+                "vwap": [Decimal("103.00")],
+                "volume": [1000],
+                "turnover": [Decimal("100000.00")],
+                "trades": [500],
+                "delivery_qty": [200],
+            }
+        )
         r1 = ParseResult(date(2026, 3, 6), df1, 1, 1, 0, 0)
 
-        df2 = pd.DataFrame({
-            "symbol": ["B"],
-            "trade_date": date(2026, 3, 6),
-            "open": [Decimal("200.00")],
-            "high": [Decimal("210.00")],
-            "low": [Decimal("190.00")],
-            "close": [Decimal("205.00")],
-            "prev_close": [Decimal("200.00")],
-            "last_price": [Decimal("204.00")],
-            "vwap": [Decimal("203.00")],
-            "volume": [2000],
-            "turnover": [Decimal("200000.00")],
-            "trades": [1000],
-            "delivery_qty": [400],
-        })
+        df2 = pd.DataFrame(
+            {
+                "symbol": ["B"],
+                "trade_date": date(2026, 3, 6),
+                "open": [Decimal("200.00")],
+                "high": [Decimal("210.00")],
+                "low": [Decimal("190.00")],
+                "close": [Decimal("205.00")],
+                "prev_close": [Decimal("200.00")],
+                "last_price": [Decimal("204.00")],
+                "vwap": [Decimal("203.00")],
+                "volume": [2000],
+                "turnover": [Decimal("200000.00")],
+                "trades": [1000],
+                "delivery_qty": [400],
+            }
+        )
         r2 = ParseResult(date(2026, 3, 6), df2, 1, 1, 0, 0)
 
         loader = CmEodLoader()
@@ -431,8 +454,7 @@ class TestAuditUpsertNoPriorRow:
         await loader.load(asyncpg_conn, r2)
 
         rows = await asyncpg_conn.fetch(
-            "SELECT * FROM ingestion_log "
-            "WHERE trade_date = $1 AND file_key = $2",
+            "SELECT * FROM ingestion_log WHERE trade_date = $1 AND file_key = $2",
             date(2026, 3, 6),
             FileKey.CM_BHAVCOPY_UDIFF.value,
         )

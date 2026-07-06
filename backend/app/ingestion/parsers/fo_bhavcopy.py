@@ -110,8 +110,8 @@ class FoBhavcopyParser(BaseParser):
             dtype=object,
         )
         result["strike_price"] = to_decimal(raw["StrikePric"])
-        result["instrument_type"] = raw["FinInstrmTp"].str.strip().map(
-            INSTRUMENT_TYPE_MAP.get
+        result["instrument_type"] = (
+            raw["FinInstrmTp"].str.strip().map(INSTRUMENT_TYPE_MAP.get)
         )
 
         for src_col, tgt_col in [

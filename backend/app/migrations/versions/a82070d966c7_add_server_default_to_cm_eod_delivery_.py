@@ -17,12 +17,8 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.execute(
-        "ALTER TABLE cm_eod ALTER COLUMN delivery_qty SET DEFAULT 0"
-    )
+    op.execute("ALTER TABLE cm_eod ALTER COLUMN delivery_qty SET DEFAULT 0")
 
 
 def downgrade() -> None:
-    op.execute(
-        "ALTER TABLE cm_eod ALTER COLUMN delivery_qty DROP DEFAULT"
-    )
+    op.execute("ALTER TABLE cm_eod ALTER COLUMN delivery_qty DROP DEFAULT")

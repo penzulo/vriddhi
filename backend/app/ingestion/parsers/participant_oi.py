@@ -70,9 +70,7 @@ class ParticipantOiParser(BaseParser):
     ) -> ParseResult:
         logger.info("Parsing participant OI: %s", path.name)
 
-        raw = await asyncio.to_thread(
-            pd.read_csv, path, dtype=str, na_filter=False
-        )
+        raw = await asyncio.to_thread(pd.read_csv, path, dtype=str, na_filter=False)
         assert isinstance(raw, pd.DataFrame)
         total_rows = len(raw)
 
@@ -90,8 +88,10 @@ class ParticipantOiParser(BaseParser):
             trade_date_val = dt
 
         result = pd.DataFrame()
-        result["participant"] = raw["Participant Type"].str.strip().map(
-            lambda x: ParticipantType(x) if x in VALID_PARTICIPANTS else None
+        result["participant"] = (
+            raw["Participant Type"]
+            .str.strip()
+            .map(lambda x: ParticipantType(x) if x in VALID_PARTICIPANTS else None)
         )
         result["trade_date"] = trade_date_val
 
@@ -103,7 +103,7 @@ class ParticipantOiParser(BaseParser):
                 return 0
             try:
                 return int(float(s))
-            except (ValueError, OverflowError):
+            except ValueError, OverflowError:
                 return 0
 
         for src_col, tgt_col in _OI_COL_MAP.items():

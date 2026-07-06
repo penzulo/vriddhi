@@ -72,6 +72,7 @@ FIXTURES: dict[FileKey, str] = {
 # Fake download service — writes fixture CSVs to a temp dir
 # ---------------------------------------------------------------------------
 
+
 class FakeDownloadService:
     """Returns canned ``EodDownloadSummary`` with fixture CSVs on disk.
 
@@ -84,9 +85,7 @@ class FakeDownloadService:
         self._global_fail_keys: set[FileKey] = set()
         self._date_fail_keys: dict[date, set[FileKey]] = {}
 
-    def fail_key(
-        self, key: FileKey, *, on_date: date | None = None
-    ) -> None:
+    def fail_key(self, key: FileKey, *, on_date: date | None = None) -> None:
         if on_date is not None:
             self._date_fail_keys.setdefault(on_date, set()).add(key)
         else:
@@ -98,8 +97,8 @@ class FakeDownloadService:
         date_dir = self._tmp_path / trade_date.strftime("%Y%m%d")
         date_dir.mkdir(parents=True, exist_ok=True)
 
-        fail_keys: set[FileKey] = (
-            self._global_fail_keys | self._date_fail_keys.get(trade_date, set())
+        fail_keys: set[FileKey] = self._global_fail_keys | self._date_fail_keys.get(
+            trade_date, set()
         )
 
         for key, csv in FIXTURES.items():
@@ -299,7 +298,11 @@ class TestPipelineRun:
         assert len(result.files) == 4
         statuses = {fpr.file_key: fpr.status for fpr in result.files}
         assert statuses[FileKey.CM_BHAVCOPY_UDIFF] == IngestStatus.FAILED
-        for k in (FileKey.FO_BHAVCOPY_UDIFF, FileKey.FO_PARTICIPANT_OI, FileKey.INDEX_SNAPSHOT):
+        for k in (
+            FileKey.FO_BHAVCOPY_UDIFF,
+            FileKey.FO_PARTICIPANT_OI,
+            FileKey.INDEX_SNAPSHOT,
+        ):
             assert statuses[k] == IngestStatus.SUCCESS
         assert result.all_succeeded is False
 
@@ -380,9 +383,7 @@ class TestPipelineReset:
         td = date(2026, 3, 6)
         await pipeline.run(td, session=session)
 
-        assert (
-            await session.scalar(select(DownloadAudit).limit(1))
-        ) is not None
+        assert (await session.scalar(select(DownloadAudit).limit(1))) is not None
 
         await IngestionPipeline.reset(td, session=session)
 
@@ -401,8 +402,14 @@ class TestPipelineReset:
         await IngestionPipeline.reset(td1, session=session)
 
         remaining = (
-            await session.execute(select(DownloadAudit).order_by(DownloadAudit.trade_date))
-        ).scalars().all()
+            (
+                await session.execute(
+                    select(DownloadAudit).order_by(DownloadAudit.trade_date)
+                )
+            )
+            .scalars()
+            .all()
+        )
         assert len(remaining) == 4  # all 4 keys for td2
         for r in remaining:
             assert r.trade_date == td2

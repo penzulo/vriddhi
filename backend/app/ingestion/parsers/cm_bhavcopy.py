@@ -80,9 +80,7 @@ class CmBhavcopyParser(BaseParser):
     ) -> ParseResult:
         logger.info("Parsing CM bhavcopy: %s", path.name)
 
-        raw = await asyncio.to_thread(
-            pd.read_csv, path, dtype=str, na_filter=False
-        )
+        raw = await asyncio.to_thread(pd.read_csv, path, dtype=str, na_filter=False)
         # pyright doesn't narrow the union from read_csv's overloads
         assert isinstance(raw, pd.DataFrame)
         total_rows = len(raw)

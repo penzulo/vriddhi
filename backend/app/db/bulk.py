@@ -53,10 +53,7 @@ async def copy_dataframe(
     cols_sql = ", ".join(columns)
 
     records = [
-        tuple(
-            None if isinstance(v, float) and pd.isna(v) else v
-            for v in row
-        )
+        tuple(None if isinstance(v, float) and pd.isna(v) else v for v in row)
         for row in df[columns].itertuples(index=False, name=None)
     ]
 
