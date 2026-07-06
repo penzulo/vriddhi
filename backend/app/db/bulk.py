@@ -6,6 +6,12 @@ import asyncpg
 import pandas as pd
 
 
+# BUG: If records contain None for a NOT NULL column, COPY raises
+#       NotNullViolationError which aborts the caller's transaction.
+#       Subsequent SQLAlchemy ops fail with InFailedSQLTransactionError
+#       and the per-file except handler in pipeline.py can't write FAILED
+#       audit rows — only "unhandled pipeline error" is set by outer catch.
+#       See FoBhavcopyParser (strike_price for futures) for a real instance.
 async def copy_dataframe(
     *,
     conn: asyncpg.Connection,

@@ -45,6 +45,10 @@ class FoEod(Base):
         ),
         nullable=True,
     )
+    # BUG: NOT NULL here, but NSE leaves StrkPric empty for futures.
+    #       FoBhavcopyParser.to_decimal() → None → NotNullViolationError
+    #       that cascades to InFailedSQLTransactionError for all file keys.
+    #       Fix: make nullable or fillna(0) in the parser.
     strike_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     instrument_type: Mapped[str | None] = mapped_column(String(8), nullable=True)
     open: Mapped[Decimal] = mapped_column(Numeric(12, 2))
