@@ -22,7 +22,7 @@ from typing import Self, cast
 
 import asyncpg
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import settings
 from app.core.enums import DownloadStatus, FileKey, IngestStatus
@@ -69,11 +69,48 @@ class PipelineResult:
         return any(f.status == IngestStatus.FAILED for f in self.files)
 
 
+async def run_pipeline_job(
+    trade_date: date,
+    pipeline: IngestionPipeline,
+    session_factory: async_sessionmaker[AsyncSession],
+) -> PipelineResult:
+    """Fire-and-forget wrapper for ``IngestionPipeline.run()``.
+
+    Creates its own session so the caller's request can return immediately.
+    Logs and writes FAILED to audit on unexpected exceptions.
+    """
+    async with session_factory() as session:
+        try:
+            async with session.begin():
+                return await pipeline.run(trade_date, session=session)
+        except Exception:
+            logger.exception("Pipeline job failed for %s", trade_date)
+            try:
+                for key in REGISTERED_KEYS:
+                    await _upsert_audit(
+                        session,
+                        trade_date,
+                        key,
+                        IngestStatus.FAILED,
+                        error_message="unhandled pipeline error",
+                    )
+                await session.commit()
+            except Exception:
+                logger.exception("Failed to write FAILED audit after pipeline crash")
+            return PipelineResult(
+                trade_date=trade_date,
+                files=[
+                    FilePipelineResult(file_key=k, status=IngestStatus.FAILED)
+                    for k in REGISTERED_KEYS
+                ],
+            )
+
+
 class IngestionPipeline:
     """Orchestrates download → parse → load for trading dates.
 
     Stateless — each ``run()`` call is independent and accepts the
-    database connection.  Does not manage task lifecycles or in-memory
+    database session.  Does not manage task lifecycles or in-memory
     job registries.
     """
 
@@ -96,7 +133,7 @@ class IngestionPipeline:
         self: Self,
         trade_date: date,
         *,
-        conn: AsyncConnection,
+        session: AsyncSession,
     ) -> PipelineResult:
         """Run full pipeline for a single trading date.
 
@@ -114,8 +151,8 @@ class IngestionPipeline:
         ----------
         trade_date:
             Trading date to process.
-        conn:
-            SQLAlchemy ``AsyncConnection`` inside an open transaction.
+        session:
+            SQLAlchemy ``AsyncSession`` inside an open transaction.
             The caller controls commit / rollback.
 
         Returns
@@ -123,11 +160,25 @@ class IngestionPipeline:
         PipelineResult
             Per-file-key status and aggregate helpers.
         """
+        conn = await session.connection()
         raw = await conn.get_raw_connection()
         asyncpg_conn = cast(asyncpg.Connection, raw.driver_connection)
-        session = AsyncSession(bind=conn, expire_on_commit=False)
 
-        summary = await self._download_service.download_eod(trade_date=trade_date)
+        try:
+            summary = await self._download_service.download_eod(trade_date=trade_date)
+        except Exception:
+            logger.exception("Download failed for %s", trade_date)
+            return PipelineResult(
+                trade_date=trade_date,
+                files=[
+                    FilePipelineResult(
+                        file_key=k,
+                        status=IngestStatus.FAILED,
+                    )
+                    for k in REGISTERED_KEYS
+                ],
+            )
+
         logger.info(
             "Download complete for %s — %d succeeded, %d failed",
             trade_date,
@@ -142,7 +193,7 @@ class IngestionPipeline:
                 continue
 
             try:
-                await self._upsert_audit(
+                await _upsert_audit(
                     session, trade_date, dr.key, IngestStatus.DOWNLOADING
                 )
 
@@ -153,7 +204,7 @@ class IngestionPipeline:
                     logger.warning(
                         "Download failed for %s — %s", dr.key, dr.status.value
                     )
-                    await self._upsert_audit(
+                    await _upsert_audit(
                         session,
                         trade_date,
                         dr.key,
@@ -175,9 +226,7 @@ class IngestionPipeline:
 
                 parser = self._parsers[dr.key]
 
-                await self._upsert_audit(
-                    session, trade_date, dr.key, IngestStatus.PARSING
-                )
+                await _upsert_audit(session, trade_date, dr.key, IngestStatus.PARSING)
                 parse_result = await parser.parse(file_path, trade_date=trade_date)
                 logger.debug(
                     "Parsed %s — %d rows, %d rejected",
@@ -186,9 +235,7 @@ class IngestionPipeline:
                     parse_result.rejected_rows,
                 )
 
-                await self._upsert_audit(
-                    session, trade_date, dr.key, IngestStatus.LOADING
-                )
+                await _upsert_audit(session, trade_date, dr.key, IngestStatus.LOADING)
                 loader = self._loaders[dr.key]
                 rows = await loader.load(conn=asyncpg_conn, result=parse_result)
                 logger.debug("Loaded %s — %d rows", dr.key, rows)
@@ -203,7 +250,7 @@ class IngestionPipeline:
 
             except Exception as exc:
                 logger.exception("Pipeline failed for %s on %s", dr.key, trade_date)
-                await self._upsert_audit(
+                await _upsert_audit(
                     session,
                     trade_date,
                     dr.key,
@@ -222,7 +269,7 @@ class IngestionPipeline:
         self: Self,
         dates: Sequence[date],
         *,
-        engine: AsyncEngine,
+        session_factory: async_sessionmaker[AsyncSession],
         concurrency: int = 8,
     ) -> list[PipelineResult]:
         """Run pipeline for multiple dates with bounded concurrency.
@@ -235,12 +282,11 @@ class IngestionPipeline:
         dates:
             Trading dates to process.  The caller (backfill script / API
             route) is responsible for querying ``trading_days``.
-        engine:
-            SQLAlchemy ``AsyncEngine`` — connections are acquired from
-            the engine's pool, one per concurrent ``run()`` call.
+        session_factory:
+            ``async_sessionmaker`` — a new session is created for each
+            concurrent ``run()`` call.
         concurrency:
-            Maximum concurrent ``run()`` calls.  Bounded by the pool size
-            (default 8).
+            Maximum concurrent ``run()`` calls.
 
         Returns
         -------
@@ -250,8 +296,8 @@ class IngestionPipeline:
         sem = asyncio.Semaphore(concurrency)
 
         async def _run_one(d: date) -> PipelineResult:
-            async with sem, engine.connect() as conn, conn.begin():
-                return await self.run(d, conn=conn)
+            async with sem, session_factory() as session, session.begin():
+                return await self.run(d, session=session)
 
         results = await asyncio.gather(
             *[_run_one(d) for d in dates], return_exceptions=True
@@ -282,7 +328,7 @@ class IngestionPipeline:
     async def reset(
         trade_date: date,
         *,
-        conn: AsyncConnection,
+        session: AsyncSession,
     ) -> None:
         """Delete audit rows and downloaded files for a trading date.
 
@@ -290,8 +336,6 @@ class IngestionPipeline:
         etc.) — only the ``ingestion_log`` audit trail and raw files
         under ``RAW_DATA_DIR``.
         """
-        session = AsyncSession(bind=conn, expire_on_commit=False)
-
         result = await session.execute(
             select(DownloadAudit).where(DownloadAudit.trade_date == trade_date)
         )
@@ -304,38 +348,39 @@ class IngestionPipeline:
             shutil.rmtree(date_dir)
             logger.info("Removed raw data directory %s", date_dir)
 
-    # ------------------------------------------------------------------
-    # Internal helpers
-    # ------------------------------------------------------------------
 
-    @staticmethod
-    async def _upsert_audit(
-        session: AsyncSession,
-        trade_date: date,
-        file_key: FileKey,
-        status: IngestStatus,
-        error_message: str | None = None,
-    ) -> None:
-        """Create or update the ``ingestion_log`` row for a (date, key)."""
-        result = await session.execute(
-            select(DownloadAudit).where(
-                DownloadAudit.trade_date == trade_date,
-                DownloadAudit.file_key == file_key.value,
-            )
+# ---------------------------------------------------------------------------
+# Internal helpers  (module-level so run_pipeline_job can use them too)
+# ---------------------------------------------------------------------------
+
+
+async def _upsert_audit(
+    session: AsyncSession,
+    trade_date: date,
+    file_key: FileKey,
+    status: IngestStatus,
+    error_message: str | None = None,
+) -> None:
+    """Create or update the ``ingestion_log`` row for a (date, key)."""
+    result = await session.execute(
+        select(DownloadAudit).where(
+            DownloadAudit.trade_date == trade_date,
+            DownloadAudit.file_key == file_key.value,
         )
-        existing = result.scalar_one_or_none()
+    )
+    existing = result.scalar_one_or_none()
 
-        if existing is not None:
-            existing.status = status
-            if error_message is not None:
-                existing.error_message = error_message
-        else:
-            audit = DownloadAudit(
-                trade_date=trade_date,
-                file_key=file_key.value,
-                status=status.value,
-                error_message=error_message,
-            )
-            session.add(audit)
+    if existing is not None:
+        existing.status = status
+        if error_message is not None:
+            existing.error_message = error_message
+    else:
+        audit = DownloadAudit(
+            trade_date=trade_date,
+            file_key=file_key.value,
+            status=status.value,
+            error_message=error_message,
+        )
+        session.add(audit)
 
-        await session.flush()
+    await session.flush()
