@@ -186,8 +186,18 @@ class LoadStatus(StrEnum):
 
 
 class IngestStatus(StrEnum):
-    """Pipeline status for a single file — stored in ``ingestion_log.status``."""
+    """Pipeline status for a single file — stored in ``ingestion_log.status``.
 
+    Terminal statuses: ``SUCCESS``, ``FAILED``, ``PARTIAL``, ``SKIPPED``,
+    ``MANUAL``.  Non-terminal: ``DOWNLOADING``, ``PARSING``, ``LOADING``.
+
+    The API route checks for non-terminal rows to return 409 on duplicate
+    pipeline trigger.
+    """
+
+    DOWNLOADING = "DOWNLOADING"
+    PARSING = "PARSING"
+    LOADING = "LOADING"
     SUCCESS = "SUCCESS"
     FAILED = "FAILED"
     PARTIAL = "PARTIAL"
