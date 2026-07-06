@@ -18,22 +18,20 @@ FO_EXPECTED: Final[frozenset[str]] = frozenset(
         "TckrSymb",
         "FinInstrmTp",
         "TradDt",
-        "ExpryDt",
-        "OptionTp",
-        "StrikePric",
+        "XpryDt",
+        "OptnTp",
+        "StrkPric",
         "OpnPric",
         "HghPric",
         "LwPric",
         "ClsPric",
         "PrvsClsgPric",
-        "UndrlyngPric",
+        "UndrlygPric",
         "SttlmPric",
         "TtlTradgVol",
         "TtlTrfVal",
         "OpnIntrst",
         "ChngInOpnIntrst",
-        "SpanMarginMny",
-        "ExpMarginMny",
     }
 )
 
@@ -61,10 +59,10 @@ FO_OUTPUT: Final[Sequence[str]] = [
 
 
 INSTRUMENT_TYPE_MAP: Final[dict[str, str]] = {
-    "FUTSTK": "FUTSTK",
-    "FUTIDX": "FUTIDX",
-    "OPTSTK": "OPTSTK",
-    "OPTIDX": "OPTIDX",
+    "STF": "FUTSTK",
+    "IDF": "FUTIDX",
+    "STO": "OPTSTK",
+    "IDO": "OPTIDX",
 }
 
 
@@ -102,14 +100,18 @@ class FoBhavcopyParser(BaseParser):
         result = pd.DataFrame()
         result["symbol"] = raw["TckrSymb"].str.strip()
         result["trade_date"] = trade_date_val
-        result["expiry_date"] = raw["ExpryDt"].map(self._parse_date_iso)
+        result["expiry_date"] = raw["XpryDt"].map(self._parse_date_iso)
 
-        opt_raw = raw["OptionTp"].str.strip()
+        opt_raw = raw["OptnTp"].str.strip()
         result["option_type"] = pd.Series(
             [OptionType(v) if v in ("CE", "PE") else None for v in opt_raw],
             dtype=object,
         )
-        result["strike_price"] = to_decimal(raw["StrikePric"])
+        # TODO: NSE leaves StrkPric empty for futures, making to_decimal()
+        #       return None — but fo_eod.strike_price is NOT NULL.
+        #       Need to fillna(Decimal("0")) or adjust the DB schema.
+        #       See also: copy_dataframe() in app/db/bulk.py
+        result["strike_price"] = to_decimal(raw["StrkPric"])
         result["instrument_type"] = (
             raw["FinInstrmTp"].str.strip().map(INSTRUMENT_TYPE_MAP.get)
         )
@@ -128,9 +130,9 @@ class FoBhavcopyParser(BaseParser):
         result["turnover"] = to_decimal(raw["TtlTrfVal"])
         result["open_interest"] = to_int(raw["OpnIntrst"])
         result["oi_change"] = to_int(raw["ChngInOpnIntrst"])
-        result["underlying_close"] = to_decimal(raw["UndrlyngPric"])
-        result["span_margin"] = to_decimal(raw["SpanMarginMny"])
-        result["exposure_margin"] = to_decimal(raw["ExpMarginMny"])
+        result["underlying_close"] = to_decimal(raw["UndrlygPric"])
+        result["span_margin"] = None
+        result["exposure_margin"] = None
 
         empty_symbol = result["symbol"] == ""
         null_close = result["close"].isna()

@@ -7,7 +7,7 @@ from typing import ClassVar, Final, override
 
 import pandas as pd
 
-from app.core.enums import FileKey, ParticipantType
+from app.core.enums import FileKey
 from app.ingestion.parsers.base import BaseParser
 from app.ingestion.parsers.models import ParseResult
 
@@ -15,16 +15,21 @@ logger = logging.getLogger(__name__)
 
 PARTICIPANT_OI_EXPECTED: Final[frozenset[str]] = frozenset(
     {
-        "Date",
-        "Participant Type",
-        "Future Long",
-        "Future Short",
-        "Option Call Long",
-        "Option Call Short",
-        "Option Put Long",
-        "Option Put Short",
-        "Total Long",
-        "Total Short",
+        "Client Type",
+        "Future Index Long",
+        "Future Index Short",
+        "Future Stock Long",
+        "Future Stock Short",
+        "Option Index Call Long",
+        "Option Index Put Long",
+        "Option Index Call Short",
+        "Option Index Put Short",
+        "Option Stock Call Long",
+        "Option Stock Put Long",
+        "Option Stock Call Short",
+        "Option Stock Put Short",
+        "Total Long Contracts",
+        "Total Short Contracts",
     }
 )
 
@@ -41,19 +46,22 @@ PARTICIPANT_OI_OUTPUT: Final[Sequence[str]] = [
     "total_short",
 ]
 
-# Source column → target column mapping for OI value columns
-_OI_COL_MAP: Final[dict[str, str]] = {
-    "Future Long": "future_long",
-    "Future Short": "future_short",
-    "Option Call Long": "option_call_long",
-    "Option Call Short": "option_call_short",
-    "Option Put Long": "option_put_long",
-    "Option Put Short": "option_put_short",
-    "Total Long": "total_long",
-    "Total Short": "total_short",
+# Aggregation: new NSE format splits Index/Stock, we sum them to match DB
+_FUTURE_LONG_COLS: Final[list[str]] = ["Future Index Long", "Future Stock Long"]
+_FUTURE_SHORT_COLS: Final[list[str]] = ["Future Index Short", "Future Stock Short"]
+_CALL_LONG_COLS: Final[list[str]] = ["Option Index Call Long", "Option Stock Call Long"]
+_CALL_SHORT_COLS: Final[list[str]] = ["Option Index Call Short", "Option Stock Call Short"]
+_PUT_LONG_COLS: Final[list[str]] = ["Option Index Put Long", "Option Stock Put Long"]
+_PUT_SHORT_COLS: Final[list[str]] = ["Option Index Put Short", "Option Stock Put Short"]
+
+PARTICIPANT_MAP: Final[dict[str, str]] = {
+    "Client": "CLIENT",
+    "DII": "DII",
+    "FII": "FII",
+    "Pro": "PRO",
 }
 
-VALID_PARTICIPANTS: Final[frozenset[str]] = frozenset({"FII", "DII", "PRO", "CLIENT"})
+SKIP_CLIENT_TYPES: Final[frozenset[str]] = frozenset({"TOTAL"})
 
 
 class ParticipantOiParser(BaseParser):
@@ -70,28 +78,30 @@ class ParticipantOiParser(BaseParser):
     ) -> ParseResult:
         logger.info("Parsing participant OI: %s", path.name)
 
-        raw = await asyncio.to_thread(pd.read_csv, path, dtype=str, na_filter=False)
+        # New NSE format: line 1 is a title, line 2 is the header, data follows
+        raw = await asyncio.to_thread(
+            pd.read_csv, path, dtype=str, na_filter=False, skiprows=1
+        )
         assert isinstance(raw, pd.DataFrame)
         total_rows = len(raw)
+
+        # Strip whitespace from column names (NSE pads them with spaces)
+        raw.columns = raw.columns.str.strip()
 
         missing = self.expected_columns - set(raw.columns)
         if missing:
             msg = f"Participant OI {path.name!r} missing columns: {missing}"
             raise ValueError(msg)
 
-        trade_date_val: date
-        if trade_date is not None:
-            trade_date_val = trade_date
-        else:
-            dt = self._parse_date_iso(raw["Date"].iloc[0])
-            assert dt is not None, "Date column is empty or invalid"
-            trade_date_val = dt
+        if trade_date is None:
+            raise ValueError("trade_date is required for ParticipantOiParser")
+        trade_date_val = trade_date
 
         result = pd.DataFrame()
         result["participant"] = (
-            raw["Participant Type"]
+            raw["Client Type"]
             .str.strip()
-            .map(lambda x: ParticipantType(x) if x in VALID_PARTICIPANTS else None)
+            .map(lambda x: PARTICIPANT_MAP.get(x))
         )
         result["trade_date"] = trade_date_val
 
@@ -103,24 +113,39 @@ class ParticipantOiParser(BaseParser):
                 return 0
             try:
                 return int(float(s))
-            except ValueError, OverflowError:
+            except (ValueError, OverflowError):
                 return 0
 
-        for src_col, tgt_col in _OI_COL_MAP.items():
-            result[tgt_col] = raw[src_col].map(_parse_oi)
+        for src_cols, tgt_col in [
+            (_FUTURE_LONG_COLS, "future_long"),
+            (_FUTURE_SHORT_COLS, "future_short"),
+            (_CALL_LONG_COLS, "option_call_long"),
+            (_CALL_SHORT_COLS, "option_call_short"),
+            (_PUT_LONG_COLS, "option_put_long"),
+            (_PUT_SHORT_COLS, "option_put_short"),
+        ]:
+            result[tgt_col] = sum(raw[c].map(_parse_oi) for c in src_cols)
 
-        empty_participant = result["participant"].isna()
-        rejected_rows = int(empty_participant.sum())
+        result["total_long"] = raw["Total Long Contracts"].map(_parse_oi)
+        result["total_short"] = raw["Total Short Contracts"].map(_parse_oi)
 
-        clean = result[~empty_participant].copy()
+        # Filter out skipped client types (TOTAL row) and invalid participants
+        skip_mask = raw["Client Type"].str.strip().isin(SKIP_CLIENT_TYPES)
+        invalid_mask = result["participant"].isna()
+        reject_mask = skip_mask | invalid_mask
+        rejected_rows = int(reject_mask.sum())
+        skipped_rows = int(skip_mask.sum())
+
+        clean = result[~reject_mask].copy()
         clean = clean[self.output_columns]
         inserted_rows = len(clean)
 
         logger.info(
-            "Participant OI %s — %d raw rows, %d inserted, %d rejected",
+            "Participant OI %s — %d raw rows, %d inserted, %d skipped, %d rejected",
             path.name,
             total_rows,
             inserted_rows,
+            skipped_rows,
             rejected_rows,
         )
 
@@ -129,6 +154,6 @@ class ParticipantOiParser(BaseParser):
             df=clean,
             total_rows=total_rows,
             inserted_rows=inserted_rows,
-            skipped_rows=0,
+            skipped_rows=skipped_rows,
             rejected_rows=rejected_rows,
         )

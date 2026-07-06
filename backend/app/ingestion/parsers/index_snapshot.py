@@ -2,6 +2,7 @@ import asyncio
 import logging
 from collections.abc import Sequence
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from typing import ClassVar, Final, override
 
@@ -20,11 +21,10 @@ INDEX_SNAPSHOT_EXPECTED: Final[frozenset[str]] = frozenset(
         "High Index Value",
         "Low Index Value",
         "Closing Index Value",
-        "Previous Close",
-        "Change",
-        "Change%",
+        "Points Change",
+        "Change(%)",
         "Volume",
-        "Turnover",
+        "Turnover (Rs. Cr.)",
         "P/E",
         "P/B",
         "Div Yield",
@@ -88,15 +88,15 @@ class IndexSnapshotParser(BaseParser):
             ("High Index Value", "high"),
             ("Low Index Value", "low"),
             ("Closing Index Value", "close"),
-            ("Previous Close", "prev_close"),
         ]
         for src_col, tgt_col in col_map:
             result[tgt_col] = to_decimal(raw[src_col])
 
-        result["change_pts"] = to_decimal(raw["Change"])
-        result["change_pct"] = to_decimal(raw["Change%"])
+        result["prev_close"] = Decimal("0")
+        result["change_pts"] = to_decimal(raw["Points Change"])
+        result["change_pct"] = to_decimal(raw["Change(%)"])
         result["volume"] = to_int(raw["Volume"])
-        result["turnover"] = to_decimal(raw["Turnover"])
+        result["turnover"] = to_decimal(raw["Turnover (Rs. Cr.)"])
 
         _PE_COL = "P/E"
         _PB_COL = "P/B"
