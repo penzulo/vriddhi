@@ -11,11 +11,9 @@ import logging
 import sys
 from datetime import date
 
-import asyncpg
 import uvloop
 from sqlalchemy import func, select
 
-from app.core.config import settings
 from app.core.enums import FileKey, IngestStatus
 from app.db.models.download_audit import DownloadAudit
 from app.db.models.trading_day import TradingDay
@@ -144,19 +142,14 @@ async def async_main(
             print(d.isoformat())
         return
 
-    dsn = settings.DATABASE_URL.unicode_string()
     async with NSESession() as nse_session:
-        cal_conn = await asyncpg.connect(dsn=dsn)
-        try:
-            calendar = TradingCalendarRepository(conn=cal_conn)
-            download_service = DownloadService(session=nse_session, calendar=calendar)
-            pipeline = _build_pipeline(download_service)
+        calendar = TradingCalendarRepository()
+        download_service = DownloadService(session=nse_session, calendar=calendar)
+        pipeline = _build_pipeline(download_service)
 
-            results = await pipeline.run_range(
-                dates, session_factory=async_session, concurrency=concurrency
-            )
-        finally:
-            await cal_conn.close()
+        results = await pipeline.run_range(
+            dates, session_factory=async_session, concurrency=concurrency
+        )
 
     all_ok = _report(results, output_format)
     if not all_ok:
