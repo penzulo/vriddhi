@@ -13,6 +13,7 @@ from sqlalchemy import (
     String,
     Text,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -43,11 +44,11 @@ class DownloadAudit(Base):
         ),
         nullable=False,
     )
-    rows_downloaded: Mapped[int] = mapped_column(Integer, default=0)
-    rows_inserted: Mapped[int] = mapped_column(Integer, default=0)
-    rows_skipped: Mapped[int] = mapped_column(Integer, default=0)
-    rows_rejected: Mapped[int] = mapped_column(Integer, default=0)
-    file_size_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
+    rows_downloaded: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    rows_inserted: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    rows_skipped: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    rows_rejected: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    file_size_bytes: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
     download_seconds: Mapped[Decimal | None] = mapped_column(
         Numeric(8, 2), nullable=True
     )

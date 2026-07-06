@@ -13,6 +13,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -50,10 +51,14 @@ class CmEod(Base):
     delivery_pct: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
     week52_high: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     week52_low: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
-    has_bulk_deal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    has_block_deal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    has_bulk_deal: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
+    has_block_deal: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     has_short_selling: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False
+        Boolean, nullable=False, server_default=text("false")
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

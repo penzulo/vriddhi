@@ -12,6 +12,7 @@ from sqlalchemy import (
     Numeric,
     String,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -63,7 +64,9 @@ class FoEod(Base):
     exposure_margin: Mapped[Decimal | None] = mapped_column(
         Numeric(14, 2), nullable=True
     )
-    is_in_ban: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_in_ban: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

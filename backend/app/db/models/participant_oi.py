@@ -1,7 +1,16 @@
 from datetime import date, datetime
 from typing import Final
 
-from sqlalchemy import BigInteger, Date, DateTime, Enum, Index, UniqueConstraint, func
+from sqlalchemy import (
+    BigInteger,
+    Date,
+    DateTime,
+    Enum,
+    Index,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.enums import ParticipantType
@@ -28,14 +37,14 @@ class ParticipantOi(Base):
         ),
         nullable=False,
     )
-    future_long: Mapped[int] = mapped_column(BigInteger, default=0)
-    future_short: Mapped[int] = mapped_column(BigInteger, default=0)
-    option_call_long: Mapped[int] = mapped_column(BigInteger, default=0)
-    option_call_short: Mapped[int] = mapped_column(BigInteger, default=0)
-    option_put_long: Mapped[int] = mapped_column(BigInteger, default=0)
-    option_put_short: Mapped[int] = mapped_column(BigInteger, default=0)
-    total_long: Mapped[int] = mapped_column(BigInteger, default=0)
-    total_short: Mapped[int] = mapped_column(BigInteger, default=0)
+    future_long: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
+    future_short: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
+    option_call_long: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
+    option_call_short: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
+    option_put_long: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
+    option_put_short: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
+    total_long: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
+    total_short: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
