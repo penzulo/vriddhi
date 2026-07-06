@@ -19,6 +19,7 @@ dependencies = [
 ]
 
 [project.scripts]
+backfill = "app.ingestion.backfill:main"
 seed = "app.ingestion.seed_calendar:main"
 
 [dependency-groups]
@@ -101,3 +102,6 @@ ignore = ["B011", "E501"]
 
 [tool.ruff.format]
 docstring-code-format = true
+
+[tool.uv]
+package = true
