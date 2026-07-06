@@ -1,8 +1,9 @@
-from collections.abc import Iterator
 from http import HTTPStatus
+from unittest.mock import AsyncMock
 
-import httpx
 import pytest
+from curl_cffi.requests import Response
+from curl_cffi.requests.exceptions import ConnectionError, Timeout
 
 
 def make_response(
@@ -10,49 +11,77 @@ def make_response(
     status_code: int = HTTPStatus.OK,
     content: bytes = b"",
     headers: dict[str, str] | None = None,
-) -> httpx.Response:
+) -> Response:
     """
-    Constructs a minimal ``httpx.Response`` for use in mock handlers.
+    Constructs a minimal ``curl_cffi.requests.Response`` for use in tests.
+
+    The response is built via ``__new__`` to avoid curl's native-curl
+    constructor requirements.  All fields needed by the fetcher and
+    session code are set manually.
     """
-    return httpx.Response(
-        status_code=status_code,
-        content=content,
-        headers=headers or {},
+    r = Response.__new__(Response)
+    r.status_code = status_code
+    r.content = content
+    r._content = content
+    r.ok = 200 <= status_code < 300
+    r.headers = headers or {}
+    r.encoding = "utf-8"
+    r.reason = {200: "OK", 403: "Forbidden", 404: "Not Found"}.get(
+        status_code, "Error"
     )
+    return r
 
 
-def make_handler(responses: list[httpx.Response]):
+def make_mock_session(
+    *,
+    responses: list[Response] | None = None,
+    error: str | None = None,
+) -> AsyncMock:
     """
-    Returns an ``httpx.MockTransport``-compatible handler that replays
-    ``responses`` in order, one per request.
+    Build a mocked ``NSESession`` that bypasses real cookie acquisition.
 
-    Raises ``StopIteration`` if more requests are made than responses provided —
-    this is intentional: a test that makes unexpected extra requests should fail
-    loudly rather than silently return a default.
+    The returned mock has a ``.client.get`` method configured to either:
+
+    * return ``responses`` in sequence, or
+    * raise ``Timeout`` / ``ConnectionError`` (if ``error`` is set), or
+    * return a 200 ``make_response()`` for every call (default).
+
+    ``.refresh_cookies()`` is a no-op ``AsyncMock``.
     """
-    iterator: Iterator[httpx.Response] = iter(responses)
+    mock = AsyncMock()
+    mock_client = AsyncMock()
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        try:
-            return next(iterator)
-        except StopIteration:
-            raise RuntimeError(
-                f"MockTransport exhausted - test provided {len(responses)} responses "
-                f"but more requests were made. Check SEED_COUNT and retry sequence math."
-            ) from None
+    if error == "timeout":
+        async def side_effect(*args, **kwargs):
+            raise Timeout("Timed out")
+    elif error == "connect":
+        async def side_effect(*args, **kwargs):
+            raise ConnectionError("Connection refused")
+    elif responses is not None:
+        it = iter(responses)
 
-    return handler
+        async def side_effect(*args, **kwargs):
+            try:
+                return next(it)
+            except StopIteration:
+                msg = (
+                    "Mock session responses exhausted — test provided "
+                    f"{len(responses)} responses but more requests were made."
+                )
+                raise RuntimeError(msg) from None
+    else:
+        async def side_effect(*args, **kwargs):
+            return make_response(status_code=200, content=b"ok")
 
-
-def make_transport(responses: list[httpx.Response]) -> httpx.MockTransport:
-    """
-    Convenience wrapper — constructs a ``MockTransport`` from a response list.
-    """
-    return httpx.MockTransport(make_handler(responses))
+    mock_client.get = side_effect
+    mock.get = side_effect  # NSESession stores mock as self._client; self._client.get() is used directly
+    mock.client = mock_client
+    mock.refresh_cookies = AsyncMock()
+    return mock
 
 
 # ---------------------------------------------------------------------------
-# Fixtures — session-scoped transports for simple cases
+# Fixtures — session-scoped mocks for common scenarios
 # ---------------------------------------------------------------------------
 
 
@@ -65,43 +94,36 @@ def ok_bytes() -> bytes:
 
 
 @pytest.fixture
-def ok_transport(ok_bytes: bytes) -> httpx.MockTransport:
+def ok_mock(ok_bytes: bytes) -> AsyncMock:
     """
-    Transport that returns HTTP 200 with ``ok_bytes`` for every request.
-    Suitable for session cookie seed requests + one successful file fetch.
+    Mock session that returns HTTP 200 with ``ok_bytes`` for every request.
+    Suitable for tests that need a working session and don't care about
+    seed request details.
     """
-    return httpx.MockTransport(
-        lambda _: make_response(status_code=200, content=ok_bytes)
+    return make_mock_session(
+        responses=[make_response(status_code=200, content=ok_bytes)]
     )
 
 
 @pytest.fixture
-def not_found_transport() -> httpx.MockTransport:
+def not_found_mock() -> AsyncMock:
     """
-    Transport that always returns HTTP 404.
+    Mock session that always returns HTTP 404.
     """
-    return httpx.MockTransport(lambda _: make_response(status_code=404))
+    return make_mock_session(responses=[make_response(status_code=404)])
 
 
 @pytest.fixture
-def timeout_transport() -> httpx.MockTransport:
+def timeout_mock() -> AsyncMock:
     """
-    Transport that always raises ``httpx.ReadTimeout``.
+    Mock session whose ``.client.get`` always raises ``Timeout``.
     """
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ReadTimeout("Read timed out.", request=request)
-
-    return httpx.MockTransport(handler)
+    return make_mock_session(error="timeout")
 
 
 @pytest.fixture
-def connect_error_transport() -> httpx.MockTransport:
+def connect_error_mock() -> AsyncMock:
     """
-    Transport that always raises ``httpx.ConnectError``.
+    Mock session whose ``.client.get`` always raises ``ConnectionError``.
     """
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("Connection refused.", request=request)
-
-    return httpx.MockTransport(handler)
+    return make_mock_session(error="connect")
