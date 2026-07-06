@@ -1,6 +1,7 @@
 import logging
 from collections.abc import AsyncGenerator
 
+import asyncpg
 import pytest
 from sqlalchemy.ext.asyncio import (
     AsyncConnection,
@@ -11,6 +12,7 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
+from app.db import models  # noqa: F401 — registers all tables on Base.metadata
 from app.db.base import Base
 
 logger = logging.getLogger(__name__)
@@ -81,3 +83,22 @@ async def session(connection: AsyncConnection) -> AsyncGenerator[AsyncSession]:
         logger.debug("Test session opened")
         yield sess
         logger.debug("Test session closed")
+
+
+@pytest.fixture(scope="function")
+async def asyncpg_conn() -> AsyncGenerator[asyncpg.Connection]:
+    """
+    Provides a raw ``asyncpg.Connection`` wrapped in a transaction that
+    is always rolled back.  Used by loaders (``copy_dataframe()``) and
+    any test that needs the native asyncpg API rather than SQLAlchemy.
+    """
+    dsn = str(settings.TEST_DATABASE_URL_SYNC.unicode_string())
+    conn = await asyncpg.connect(dsn=dsn)
+    tr = conn.transaction()
+    await tr.start()
+    try:
+        yield conn
+    finally:
+        await tr.rollback()
+        await conn.close()
+        logger.debug("Test asyncpg_conn closed")
