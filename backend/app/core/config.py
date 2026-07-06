@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: Literal["local", "staging", "production"] = "local"
     BASE_URL: AnyHttpUrl | None = None
     FRONTEND_HOST: str = "localhost:5173"
+    CORS_ORIGINS: list[str] = ["http://localhost:5173"]
 
     # Security
     SECRET_KEY: str = secrets.token_urlsafe(32)
@@ -123,6 +124,10 @@ class Settings(BaseSettings):
 
     # Backfill concurrency
     PIPELINE_CONCURRENCY: int = 8  # asyncio.Semaphore value for download_range
+
+    # API pagination
+    PAGINATION_DEFAULT_PAGE_SIZE: int = 100
+    PAGINATION_MAX_PAGE_SIZE: int = 500
 
 
 # NOTE: Singleton Instance

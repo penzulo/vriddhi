@@ -55,7 +55,7 @@ One-way dependency: `core → db → ingestion → api`. Nothing in a lower laye
 - **Alembic** migrations in `app/migrations/`. Ruff post-write hook enabled in `alembic.ini`.
 - **pytest** config: `asyncio_mode = "auto"`, `log_cli_level = "DEBUG"`, `--tb=short`, `--strict-markers`.
 - **Test DB fixture**: session-scoped `create_schema` (creates all tables once), function-scoped `connection` (transaction rollback), `session` with `create_savepoint`. See `tests/fixtures/db.py`.
-- **HTTP mocking**: `httpx.MockTransport` via `make_transport()` / `make_handler()` in `tests/fixtures/http.py`. Every response sequence must account for `SEED_COUNT = 2` cookie requests (see `tests/unit/test_fetcher.py:17`).
+- **HTTP mocking**: `make_response()` / `make_mock_session()` in `tests/fixtures/http.py`. `make_mock_session()` creates an `AsyncMock` with `.get` and `.client.get` returning responses in sequence (or raising Timeout/ConnectionError via `error=` kwarg), and `.refresh_cookies` as a no-op `AsyncMock`. Do NOT account for seed requests — `make_mock_session` default handler returns 200 for every request including seeds. For tests wrapped in `NSESession`, override `mock.get` (not `mock.client.get`) after entering the context manager.
 - **Ruff** lint: `line-length = 88`, target `py314`. Selected rulesets: E, F, B, C4, SIM, I, UP, PIE, PGH, PYI, RUF. Ignores: B011, E501.
 - **Pyright** type checking: `standard` mode, excludes `tests/`, tolerates untyped stubs for `pyjwt`, `pydantic`, `sqlalchemy`, `asyncpg`. Various `report*` warnings suppressed.
 
@@ -71,8 +71,8 @@ One-way dependency: `core → db → ingestion → api`. Nothing in a lower laye
 ## Gotchas
 
 - **No `__init__.py` in most app packages**. Namespace packages only where explicit exports needed (`app/ingestion/downloader/__init__.py`, `app/ingestion/loaders/__init__.py`).
-- **`main.py`** at backend root is a stub (`print("Hello from vriddhi!")`) — not the entrypoint.
-- **No API module exists yet**. The FastAPI `create_app()` factory, routers, schemas, and `app/api/` are future work.
+- **`main.py`** uses `factory=True` with lazy string import path; env var overrides `HOST`, `PORT`, `LOG_LEVEL`, `RELOAD`.
+- **API module** lives in `app/api/` — FastAPI factory, routers (`cm`, `fo`, `indices`, `pipeline`), Pydantic schemas with `Annotated[type, Field(...)]` metadata, `SessionDep` type alias.
 - **No frontend directory exists**. The `roadmap.html` describes Phase 4.
 - **`PYTHONPATH`** issues: `pyproject.toml` sets `tool.pytest.ini_options.pythonpath = ["."]` — tests import relative to `backend/`.
 - **docker compose** reads `.env` at repo root for variable interpolation (not `backend/.env.dev`). Create root `.env` from `.env.example`. The `backend/scripts/init-test-db.sh` init script auto-creates `TEST_DB_NAME` on first Postgres startup.

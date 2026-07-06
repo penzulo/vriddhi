@@ -13,9 +13,12 @@ dependencies = [
   "aiofiles>=25.1.0",
   "alembic>=1.18.4",
   "asyncpg>=0.31.0",
+  "curl-cffi>=0.15.0",
   "fastapi[standard-no-fastapi-cloud-cli]>=0.136.1",
+  "httpx[http2]>=0.28.1",
   "pandas-market-calendars>=5.3.2",
   "pydantic-settings>=2.14.1",
+  "python-json-logger>=2.0.0",
 ]
 
 [project.scripts]
@@ -102,6 +105,13 @@ ignore = ["B011", "E501"]
 
 [tool.ruff.format]
 docstring-code-format = true
+
+[build-system]
+requires = ["setuptools>=75.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
 
 [tool.uv]
 package = true
