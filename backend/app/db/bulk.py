@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from typing import cast
+from uuid import uuid4
 
 import asyncpg
 import pandas as pd
@@ -50,10 +51,17 @@ async def copy_dataframe(
         Number of rows inserted into the target table.
     """
     cols_sql = ", ".join(columns)
-    records = list(df[columns].itertuples(index=False, name=None))
+
+    records = [
+        tuple(
+            None if isinstance(v, float) and pd.isna(v) else v
+            for v in row
+        )
+        for row in df[columns].itertuples(index=False, name=None)
+    ]
 
     if conflict_columns:
-        temp_table = f"_tmp_{table}_{id(df)}"
+        temp_table = f"_tmp_{table}_{uuid4().hex}"
 
         await conn.execute(
             f"CREATE TEMPORARY TABLE {temp_table} ("
