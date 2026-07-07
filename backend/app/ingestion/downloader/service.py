@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 from datetime import date
 from http import HTTPStatus
 from pathlib import Path
@@ -163,6 +164,9 @@ class DownloadService:
                 trade_date=trade_date,
                 path=dest,
                 extracted=extracted,
+                url=url,
+                file_name=dest.name,
+                file_size_bytes=dest.stat().st_size,
             )
 
         # -- Extra headers for ETF endpoint
@@ -188,9 +192,14 @@ class DownloadService:
                 extra={"key": key, "url": url, "reason": exc.reason},
             )
             return DownloadResult(
-                key=key, status=status, trade_date=trade_date, error=exc.reason
+                key=key,
+                status=status,
+                trade_date=trade_date,
+                error=exc.reason,
+                url=url,
             )
 
+        t0 = time.perf_counter()
         await self._writer.write(dest=dest, data=data)
 
         # -- Extract ZIPs
@@ -209,14 +218,22 @@ class DownloadService:
                     trade_date=trade_date,
                     path=dest,
                     error=exc.reason,
+                    url=url,
+                    file_name=dest.name,
+                    file_size_bytes=len(data),
                 )
 
+        elapsed = time.perf_counter() - t0
         return DownloadResult(
             key=key,
             status=DownloadStatus.SUCCESS,
             trade_date=trade_date,
             path=dest,
             extracted=extracted,
+            url=url,
+            file_name=dest.name,
+            file_size_bytes=len(data),
+            download_seconds=elapsed,
         )
 
     def _resolve_dest(self, *, key: FileKey, url: str, trade_date: date) -> Path:
