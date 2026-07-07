@@ -197,3 +197,6 @@ roadmap.html
 docs/pipeline-architecture.md
 .vscode
 .idea
+
+# Data files — reproducible via backfill
+backend/data/
