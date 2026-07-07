@@ -36,7 +36,9 @@ class FoEod(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     symbol: Mapped[str] = mapped_column(String(20), nullable=False)
     trade_date: Mapped[date] = mapped_column(Date, nullable=False)
-    expiry_date: Mapped[date] = mapped_column(Date, nullable=False)
+    # NSE leaves XpryDt empty for some contracts (e.g. SGB futures).
+    # Migration cafc188b2205 made this nullable to avoid NotNullViolationError.
+    expiry_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     option_type: Mapped[OptionType | None] = mapped_column(
         Enum(
             OptionType,
@@ -45,11 +47,9 @@ class FoEod(Base):
         ),
         nullable=True,
     )
-    # BUG: NOT NULL here, but NSE leaves StrkPric empty for futures.
-    #       FoBhavcopyParser.to_decimal() → None → NotNullViolationError
-    #       that cascades to InFailedSQLTransactionError for all file keys.
-    #       Fix: make nullable or fillna(0) in the parser.
-    strike_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    # strike_price is NULL for futures in raw NSE data; parser fillna(0).
+    # Migration 97e79cf1c035 made the column nullable as a safety net.
+    strike_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=True)
     instrument_type: Mapped[str | None] = mapped_column(String(8), nullable=True)
     open: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     high: Mapped[Decimal] = mapped_column(Numeric(12, 2))

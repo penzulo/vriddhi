@@ -77,3 +77,41 @@ One-way dependency: `core → db → ingestion → api`. Nothing in a lower laye
 - **`PYTHONPATH`** issues: `pyproject.toml` sets `tool.pytest.ini_options.pythonpath = ["."]` — tests import relative to `backend/`.
 - **docker compose** reads `.env` at repo root for variable interpolation (not `backend/.env.dev`). Create root `.env` from `.env.example`. The `backend/scripts/init-test-db.sh` init script auto-creates `TEST_DB_NAME` on first Postgres startup.
 - **.gitignore** ignores `.env`, `.env.dev`, `.venv`, `.idea`.
+
+## Nushell Guidelines
+
+You have access to a `nushell` MCP server. Prefer it over bash for any structured data work.
+
+### Command Equivalents
+
+**Search (ripgrep alternative)**
+Use `rg --json "pattern" | lines | each { from json } | where type == "match"` for structured search results.
+Avoid parsing raw rg text output — always use `--json` flag and pipe into nu.
+
+**File finding (find alternative)**
+- `ls **/*.ts` — find files by extension
+- `ls **/* | where type == dir` — find directories
+- `ls **/* | where size > 1mb` — find by size
+- `ls **/* | where modified > ((date now) - 1day)` — find recently modified
+
+**Glob expansion**
+- `glob **/*.ts` — returns a structured `list<string>`
+- `glob src/**/*.{ts,tsx}` — multi-extension glob
+- `glob **/*.rs --exclude ["target/**"]` — with exclusions
+- Pipe glob output directly: `glob **/*.json | each { open $in }`
+
+**HTTP (curl alternative)**
+- `http get <url>` — GET request, returns parsed structured data
+- `http post <url> $data` — POST request
+- No need for curl unless you need raw control over headers/auth
+
+**Error handling (2>/dev/null alternative)**
+- `try { some-command }` — swallow errors
+- `try { open config.json } catch { {} }` — swallow with fallback value
+- Never use `2>/dev/null` redirection in nushell
+
+### General Rules
+
+- Always prefer `ls`, `glob`, `http get/post`, and `try` over their bash equivalents
+- Pipeline outputs from these commands are structured tables — use `where`, `select`, `get` to filter instead of grep/awk/sed
+- Only fall back to bash for operations nushell genuinely cannot handle

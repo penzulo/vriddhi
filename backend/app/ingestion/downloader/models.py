@@ -18,6 +18,10 @@ class DownloadResult:
     path: Path | None = None
     extracted: list[Path] = field(default_factory=list)
     error: str | None = None
+    url: str | None = None
+    file_name: str | None = None
+    file_size_bytes: int = 0
+    download_seconds: float | None = None
 
 
 @dataclass(frozen=True)

@@ -109,6 +109,9 @@ class Settings(BaseSettings):
             )
         return self
 
+    # Logging
+    LOG_FILE: str | None = None
+
     # Raw Data Storage
     RAW_DATA_DIR: Path = Path("data/raw")
 

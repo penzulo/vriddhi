@@ -2,6 +2,7 @@ import asyncio
 import logging
 from collections.abc import Sequence
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from typing import ClassVar, Final, override
 
@@ -107,11 +108,7 @@ class FoBhavcopyParser(BaseParser):
             [OptionType(v) if v in ("CE", "PE") else None for v in opt_raw],
             dtype=object,
         )
-        # TODO: NSE leaves StrkPric empty for futures, making to_decimal()
-        #       return None — but fo_eod.strike_price is NOT NULL.
-        #       Need to fillna(Decimal("0")) or adjust the DB schema.
-        #       See also: copy_dataframe() in app/db/bulk.py
-        result["strike_price"] = to_decimal(raw["StrkPric"])
+        result["strike_price"] = to_decimal(raw["StrkPric"]).fillna(Decimal("0"))
         result["instrument_type"] = (
             raw["FinInstrmTp"].str.strip().map(INSTRUMENT_TYPE_MAP.get)
         )
