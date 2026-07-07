@@ -74,7 +74,9 @@ class BaseLoader(ABC):
             rows_inserted=rows,
             skipped_rows=result.skipped_rows,
             rejected_rows=result.rejected_rows,
+            rows_downloaded=result.total_rows,
             load_seconds=load_seconds,
+            parse_seconds=result.parse_seconds,
         )
 
         return rows
@@ -86,19 +88,24 @@ class BaseLoader(ABC):
         rows_inserted: int,
         skipped_rows: int,
         rejected_rows: int,
+        rows_downloaded: int,
         load_seconds: float | None,
+        parse_seconds: float | None,
     ) -> None:
         """Upsert an ``ingestion_log`` row for this (date, file_key)."""
         tag = await conn.execute(
             "UPDATE ingestion_log "
             "SET status = $1, rows_inserted = $2, rows_skipped = $3, "
-            "    rows_rejected = $4, load_seconds = $5 "
-            "WHERE trade_date = $6 AND file_key = $7",
+            "    rows_rejected = $4, load_seconds = $5, "
+            "    rows_downloaded = $6, parse_seconds = $7 "
+            "WHERE trade_date = $8 AND file_key = $9",
             IngestStatus.SUCCESS.value,
             rows_inserted,
             skipped_rows,
             rejected_rows,
-            load_seconds or 0,
+            load_seconds,
+            rows_downloaded,
+            parse_seconds,
             trade_date,
             self.file_key.value,
         )
@@ -107,13 +114,15 @@ class BaseLoader(ABC):
             await conn.execute(
                 "INSERT INTO ingestion_log "
                 "(trade_date, file_key, status, rows_inserted, rows_skipped, "
-                " rows_rejected, load_seconds) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7)",
+                " rows_rejected, load_seconds, rows_downloaded, parse_seconds) "
+                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
                 trade_date,
                 self.file_key.value,
                 IngestStatus.SUCCESS.value,
                 rows_inserted,
                 skipped_rows,
                 rejected_rows,
-                load_seconds or 0,
+                load_seconds,
+                rows_downloaded,
+                parse_seconds,
             )

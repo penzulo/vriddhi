@@ -14,9 +14,11 @@ Currently supported (4 of ~20 FileKeys):
 import asyncio
 import logging
 import shutil
+import time
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from typing import Self, cast
 
@@ -194,7 +196,14 @@ class IngestionPipeline:
 
             try:
                 await _upsert_audit(
-                    session, trade_date, dr.key, IngestStatus.DOWNLOADING
+                    session,
+                    trade_date,
+                    dr.key,
+                    IngestStatus.DOWNLOADING,
+                    file_name=dr.file_name,
+                    url=dr.url,
+                    file_size_bytes=dr.file_size_bytes,
+                    download_seconds=dr.download_seconds,
                 )
 
                 if dr.status not in (
@@ -227,18 +236,33 @@ class IngestionPipeline:
                 parser = self._parsers[dr.key]
 
                 await _upsert_audit(session, trade_date, dr.key, IngestStatus.PARSING)
+                t0 = time.perf_counter()
                 parse_result = await parser.parse(file_path, trade_date=trade_date)
+                elapsed_parse = round(time.perf_counter() - t0, 4)
+                parse_result = replace(parse_result, parse_seconds=elapsed_parse)
                 logger.debug(
-                    "Parsed %s — %d rows, %d rejected",
+                    "Parsed %s — %d rows, %d rejected (%.2fs)",
                     dr.key,
                     parse_result.total_rows,
                     parse_result.rejected_rows,
+                    elapsed_parse,
                 )
 
                 await _upsert_audit(session, trade_date, dr.key, IngestStatus.LOADING)
                 loader = self._loaders[dr.key]
+                t0 = time.perf_counter()
                 rows = await loader.load(conn=asyncpg_conn, result=parse_result)
-                logger.debug("Loaded %s — %d rows", dr.key, rows)
+                elapsed_load = round(time.perf_counter() - t0, 4)
+                # The loader's _upsert_audit stored load_seconds=None (not yet known).
+                # Update the audit row with the real timing.
+                await _upsert_audit(
+                    session,
+                    trade_date,
+                    dr.key,
+                    IngestStatus.SUCCESS,
+                    load_seconds=elapsed_load,
+                )
+                logger.debug("Loaded %s — %d rows (%.2fs)", dr.key, rows, elapsed_load)
 
                 file_results.append(
                     FilePipelineResult(
@@ -360,6 +384,13 @@ async def _upsert_audit(
     file_key: FileKey,
     status: IngestStatus,
     error_message: str | None = None,
+    file_name: str | None = None,
+    url: str | None = None,
+    file_size_bytes: int = 0,
+    download_seconds: float | None = None,
+    rows_downloaded: int | None = None,
+    parse_seconds: float | None = None,
+    load_seconds: float | None = None,
 ) -> None:
     """Create or update the ``ingestion_log`` row for a (date, key)."""
     result = await session.execute(
@@ -374,12 +405,39 @@ async def _upsert_audit(
         existing.status = status
         if error_message is not None:
             existing.error_message = error_message
+        if file_name is not None:
+            existing.file_name = file_name
+        if url is not None:
+            existing.url = url
+        if file_size_bytes:
+            existing.file_size_bytes = file_size_bytes
+        if download_seconds is not None:
+            existing.download_seconds = Decimal(str(download_seconds))
+        if rows_downloaded is not None:
+            existing.rows_downloaded = rows_downloaded
+        if parse_seconds is not None:
+            existing.parse_seconds = Decimal(str(parse_seconds))
+        if load_seconds is not None:
+            existing.load_seconds = Decimal(str(load_seconds))
     else:
         audit = DownloadAudit(
             trade_date=trade_date,
             file_key=file_key.value,
             status=status.value,
             error_message=error_message,
+            file_name=file_name,
+            url=url,
+            file_size_bytes=file_size_bytes,
+            download_seconds=Decimal(str(download_seconds))
+            if download_seconds is not None
+            else None,
+            rows_downloaded=rows_downloaded or 0,
+            parse_seconds=Decimal(str(parse_seconds))
+            if parse_seconds is not None
+            else None,
+            load_seconds=Decimal(str(load_seconds))
+            if load_seconds is not None
+            else None,
         )
         session.add(audit)
 
