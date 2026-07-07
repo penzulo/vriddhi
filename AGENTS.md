@@ -1,80 +1,66 @@
 # Vriddhi — Agent Guide
 
-## Project scope
-NSE EoD data pipeline (download → parse → load → API → React frontend). Phase 0–3 complete: foundation, async downloader, parsers, loaders, IngestionPipeline orchestrator, and FastAPI endpoints. Phase 4 (frontend) not yet started per `roadmap.html`.
+NSE EoD data pipeline: download → parse → load → API → React frontend. Phases 0–3 complete (foundation, async downloader, parsers+loaders, FastAPI). Phase 4 (frontend) not started per `roadmap.html`.
 
-## Quick start
-```bash
-cd backend
-cp .env.example .env.dev                        # create dev env (edit if needed)
-cp .env.example .env                            # docker-compose interpolation vars
-docker compose up -d                            # start Postgres
-```
-Then:
-```bash
-uv run alembic upgrade head                     # create tables
-uv run seed                                     # seed trading calendar
-uv run pytest                                   # verify everything works
-```
+## Quick start (from `backend/`)
 
-## Commands (run from `backend/`)
+```bash
+cp .env.example .env.dev         # edit DB creds if needed
+cp .env.example .env             # docker-compose env
+docker compose up -d             # Postgres
+uv run alembic upgrade head      # tables
+uv run seed                      # trading calendar (2005–2027, 8400 rows)
+uv run pytest                    # 127 tests
+```
 
 | Action | Command |
 |---|---|
-| Install deps | `uv sync` |
-| Run all tests | `uv run pytest` |
-| Unit tests only | `uv run pytest tests/unit/` |
-| With coverage | `uv run pytest --cov=app --cov-report=term-missing` |
-| Type check | `uv run pyright app/` |
-| Lint | `uv run ruff check .` |
+| Install | `uv sync` |
+| Unit tests | `uv run pytest tests/unit/ -v` |
+| Integration tests | `uv run pytest tests/integration/ -v` |
+| Coverage | `uv run pytest --cov=app --cov-report=term-missing` |
+| Lint → typecheck | `uv run ruff check . && uv run pyright app/` |
 | Format | `uv run ruff format .` |
 | Migrate | `uv run alembic upgrade head` |
+| New migration | `uv run alembic revision --autogenerate -m "..."` |
 | Seed calendar | `uv run seed` |
 | Start API | `uv run uvicorn app.api.app:create_app --factory --host 0.0.0.0 --port 8000 --loop uvloop` |
 | Backfill | `uv run backfill --from 2005-01-01 --to today --concurrency 8` |
-
-Lint before typecheck: `uv run ruff check . && uv run pyright app/`
 
 ## Architecture
 
 One-way dependency: `core → db → ingestion → api`. Nothing in a lower layer imports from a higher one.
 
-- `app/core/` — config (Pydantic `BaseSettings`), enums (`FileKey`, `DownloadStatus`, etc.), exceptions — zero imports from outside `core`
-- `app/db/` — `Base` (SQLAlchemy `DeclarativeBase`), mixins, async session, `copy_dataframe()` (asyncpg COPY bulk loader)
-- `app/ingestion/downloader/` — `NSESession` (`curl_cffi.requests.AsyncSession` wrapper for anti-scraping), `FileFetcher`, `FileWriter` (aiofiles, atomic writes via .tmp), `FileExtractor` (asyncio.to_thread), `DownloadService`
+- `app/core/` — config (`BaseSettings` from `.env.dev`), enums (`FileKey`, `IngestStatus`, etc.), exceptions
+- `app/db/` — `DeclarativeBase`, models, async session, `copy_dataframe()` (asyncpg COPY with staging-table idempotency)
+- `app/ingestion/downloader/` — `NSESession` (`curl_cffi.AsyncSession`), `FileFetcher` (retry/backoff), `FileWriter` (aiofiles atomic), `FileExtractor` (to_thread), `DownloadService`
 - `app/ingestion/parsers/` — `BaseParser` ABC + 4 parsers (CM bhavcopy, FO bhavcopy, participant OI, index snapshot)
-- `app/ingestion/loaders/` — `BaseLoader` ABC + 4 loaders, `copy_dataframe()` via asyncpg COPY
-- `app/ingestion/pipeline.py` — `IngestionPipeline` orchestrator (download → parse → load per date)
-- `app/api/` — FastAPI factory, routers (`cm`, `fo`, `indices`, `pipeline`), Pydantic schemas.
-- `frontend/` — **not yet created** (Phase 4)
+- `app/ingestion/loaders/` — `BaseLoader` ABC + 4 loaders, each writes SUCCESS + row counts to `ingestion_log`
+- `app/ingestion/pipeline.py` — `IngestionPipeline` orchestrator (download→parse→load per date), `_upsert_audit()` writes metadata + timings to `ingestion_log`
+- `app/api/` — FastAPI factory, routers (`cm`, `fo`, `indices`, `pipeline`), Pydantic schemas
 
 ## Key conventions
 
-- **Python 3.14** with `uv` (not pip/poetry). Lockfile: `uv.lock`.
-- **Settings** loaded from `.env.dev` by default (see `app/core/config.py:11`). Uses `pydantic-settings`. DB params built via `@computed_field`.
-- **`DB_NAME` and `TEST_DB_NAME` must differ** — validated by `Settings.validate_db_names_differ`. Tests use `TEST_DATABASE_URL`.
-- **Alembic** migrations in `app/migrations/`. Ruff post-write hook enabled in `alembic.ini`.
-- **pytest** config: `asyncio_mode = "auto"`, `log_cli_level = "DEBUG"`, `--tb=short`, `--strict-markers`.
-- **Test DB fixture**: session-scoped `create_schema` (creates all tables once), function-scoped `connection` (transaction rollback), `session` with `create_savepoint`. See `tests/fixtures/db.py`.
-- **HTTP mocking**: `make_response()` / `make_mock_session()` in `tests/fixtures/http.py`. `make_mock_session()` creates an `AsyncMock` with `.get` and `.client.get` returning responses in sequence (or raising Timeout/ConnectionError via `error=` kwarg), and `.refresh_cookies` as a no-op `AsyncMock`. Do NOT account for seed requests — `make_mock_session` default handler returns 200 for every request including seeds. For tests wrapped in `NSESession`, override `mock.get` (not `mock.client.get`) after entering the context manager.
-- **Ruff** lint: `line-length = 88`, target `py314`. Selected rulesets: E, F, B, C4, SIM, I, UP, PIE, PGH, PYI, RUF. Ignores: B011, E501.
-- **Pyright** type checking: configured via `basedPyright` in `pyproject.toml`. `standard` mode, excludes `tests/`. Various `report*` warnings suppressed.
-
-## Important files
-
-- `app/core/config.py` — all env vars, computed DSNs, NSE timing constants
-- `app/core/enums.py` — `FileKey` (all NSE report types), `DownloadStatus`, `ParseStatus`, `LoadStatus`, `MarketSegment`, `HolidaySource`
-- `app/db/bulk.py` — `copy_dataframe()` using asyncpg COPY protocol
-- `app/ingestion/downloader/url_builder.py` — NSE URL construction, UDiFF/legacy cutover at 2024-07-01
-- `app/ingestion/pipeline.py` — `IngestionPipeline` orchestrator
-- `docs/decisions/` — ADRs covering framework / driver choices
+- **Python 3.14** with `uv`. Lockfile: `uv.lock`
+- **Namespace packages** (no `__init__.py`) except `app/ingestion/downloader/__init__.py` and `app/ingestion/loaders/__init__.py`
+- **Settings** from `.env.dev` (`pydantic-settings`). `DB_NAME` ≠ `TEST_DB_NAME` enforced by validator. Tests use `TEST_DATABASE_URL` (auto-created by `scripts/init-test-db.sh`)
+- **Alembic** migrations in `app/migrations/`. Ruff post-write hooks in `alembic.ini`. `prepend_sys_path = .`
+- **pytest**: `asyncio_mode = "auto"`, `--tb=short`, `log_cli_level=DEBUG`. `pythonpath = ["."]` — imports relative to `backend/`
+- **Test DB fixtures**: session-scoped `create_schema`, function-scoped `connection` (tx rollback), `session` (savepoint). See `tests/fixtures/db.py`
+- **HTTP mocking**: `make_response()` / `make_mock_session()` in `tests/fixtures/http.py`. The mock has `.get` and `.client.get` — **override `.get`**, not `.client.get`, after entering `NSESession` context manager
+- **Ruff**: `line-length=88`, target `py314`. Rules: E, F, B, C4, SIM, I, UP, PIE, PGH, PYI, RUF. Ignores: B011, E501
+- **Pyright**: basedPyright config in `pyproject.toml`. `standard` mode, excludes `tests/`. Various `report*` set to `warning`/`none`
+- **Write path** uses asyncpg COPY (bulk inserts). **Read path** uses SQLAlchemy 2.0 async (type-safe queries)
+- **Registry pattern**: only 4 of ~20 `FileKey`s have parsers+loaders registered. Pipeline silently skips unregistered keys (no audit row). See `REGISTERED_KEYS` in `pipeline.py`
+- **`ingestion_log`** tracks full lifecycle per (date, file_key): status (`IngestStatus`), row counts, timings, file metadata. Written progressively at each phase (DOWNLOADING→PARSING→LOADING→SUCCESS)
+- **Data tables**: `cm_eod` (CM_BHAVCOPY_UDIFF), `fo_eod` (FO_BHAVCOPY_UDIFF), `fo_participant_oi` (FO_PARTICIPANT_OI), `index_snapshot` (INDEX_SNAPSHOT). All have BRIN index on `trade_date`. Price/volume columns nullable (NSE sends blanks for derived indices/contracts)
+- **Trading calendar** (`trading_days`) is the source of truth for dates. Never derive from Python logic. Must be seeded before anything runs
 
 ## Gotchas
 
-- **No `__init__.py` in most app packages**. Namespace packages only where explicit exports needed (`app/ingestion/downloader/__init__.py`, `app/ingestion/loaders/__init__.py`).
-- **`main.py`** uses `factory=True` with lazy string import path; env var overrides `HOST`, `PORT`, `LOG_LEVEL`, `RELOAD`.
-- **API module** lives in `app/api/` — routers and schemas are defined with Pydantic and FastAPI dependencies.
-- **No frontend directory exists**. The `roadmap.html` describes Phase 4.
-- **`PYTHONPATH`** issues: `pyproject.toml` sets `tool.pytest.ini_options.pythonpath = ["."]` — tests import relative to `backend/`.
-- **docker compose** runs from `backend/` and interpolates variables from `backend/.env`. The container itself is passed `env_file: .env.dev`. The `backend/scripts/init-test-db.sh` init script auto-creates `TEST_DB_NAME` on first Postgres startup.
-- **.gitignore** ignores `.env`, `.env.dev`, `.venv`, `.idea`.
+- `main.py` uses `factory=True` with lazy string import path; env var overrides `HOST`, `PORT`, `LOG_LEVEL`, `RELOAD`
+- NSE URL cutover: UDiFF format since 2024-07-01, legacy before. See `app/ingestion/downloader/url_builder.py`
+- `copy_dataframe()` uses staging table pattern (`CREATE TEMP TABLE … ON COMMIT DROP`) for idempotency. If a column is NOT NULL, NULL in data raises `NotNullViolationError` — make the column nullable or fill in the parser
+- `docker compose` runs from `backend/`, interpolates vars from `backend/.env`. Container gets `env_file: .env.dev`. `init-test-db.sh` auto-creates `TEST_DB_NAME`
+- `backend/data/` is gitignored — raw NSE files are reproducible via backfill
+- Existing `docs/` only contains `pipeline-architecture.md`. No `docs/decisions/` directory
