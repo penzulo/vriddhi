@@ -62,6 +62,63 @@ class PipelineTriggerResponse(BaseModel):
     ]
 
 
+class PipelineTriggerRangeRequest(BaseModel):
+    from_date: Annotated[
+        date,
+        Field(
+            description="Start date (inclusive, YYYY-MM-DD). Must be a trading day.",
+            examples=["2026-07-01"],
+        ),
+    ]
+    to_date: Annotated[
+        date,
+        Field(
+            description="End date (inclusive, YYYY-MM-DD). Must be a trading day.",
+            examples=["2026-07-06"],
+        ),
+    ]
+    concurrency: Annotated[
+        int,
+        Field(
+            default=8,
+            ge=1,
+            le=32,
+            description="Max concurrent downloads/parses/loads (default: 8).",
+        ),
+    ] = 8
+
+
+class PipelineTriggerRangeResponse(BaseModel):
+    from_date: Annotated[
+        date,
+        Field(
+            description="Start date that was triggered.",
+            examples=["2026-07-01"],
+        ),
+    ]
+    to_date: Annotated[
+        date,
+        Field(
+            description="End date that was triggered.",
+            examples=["2026-07-06"],
+        ),
+    ]
+    total_dates: Annotated[
+        int,
+        Field(
+            description="Number of unprocessed dates found in the range.",
+            examples=[4],
+        ),
+    ]
+    message: Annotated[
+        str,
+        Field(
+            description="Human-readable confirmation message.",
+            examples=["Pipeline triggered for 4 dates"],
+        ),
+    ]
+
+
 class PipelineStatusRow(BaseModel):
     """
     Per-file status row from the ingestion log.

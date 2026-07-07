@@ -26,6 +26,8 @@ uv run pytest                    # 127 tests
 | Seed calendar | `uv run seed` |
 | Start API | `uv run uvicorn app.api.app:create_app --factory --host 0.0.0.0 --port 8000 --loop uvloop` |
 | Backfill | `uv run backfill --from 2005-01-01 --to today --concurrency 8` |
+| Trigger single date | `curl -X POST -H 'Content-Type: application/json' -d '{"trade_date":"2026-07-06"}' localhost:8000/api/v1/pipeline/trigger` |
+| Trigger date range | `curl -X POST -H 'Content-Type: application/json' -d '{"from_date":"2026-07-01","to_date":"2026-07-06","concurrency":4}' localhost:8000/api/v1/pipeline/trigger/range` |
 
 ## Architecture
 

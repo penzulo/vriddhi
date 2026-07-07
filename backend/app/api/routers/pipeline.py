@@ -1,5 +1,6 @@
+import logging
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
 from sqlalchemy import func, select
@@ -8,16 +9,21 @@ from app.api.deps import CalendarDep, PaginationDep, PipelineDep, SessionDep
 from app.api.schemas.common import PaginatedResponse
 from app.api.schemas.pipeline import (
     PipelineStatusRow,
+    PipelineTriggerRangeRequest,
+    PipelineTriggerRangeResponse,
     PipelineTriggerRequest,
     PipelineTriggerResponse,
 )
 from app.core.config import settings
 from app.core.enums import IngestStatus
 from app.db.models.download_audit import DownloadAudit
+from app.db.models.trading_day import TradingDay
 from app.db.session import async_session as async_session_factory
-from app.ingestion.pipeline import run_pipeline_job
+from app.ingestion.pipeline import REGISTERED_KEYS, run_pipeline_job
 
 _NON_TERMINAL = {IngestStatus.DOWNLOADING, IngestStatus.PARSING, IngestStatus.LOADING}
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -59,6 +65,114 @@ async def trigger_pipeline(
     )
 
 
+async def _run_pipeline_range_job(
+    from_date: date,
+    to_date: date,
+    pipeline: PipelineDep,
+    concurrency: int,
+) -> None:
+    """Background job: find unprocessed dates in range and run the pipeline."""
+    registered_keys = [k.value for k in REGISTERED_KEYS]
+    async with async_session_factory() as session:
+        success_counts = (
+            select(DownloadAudit.trade_date, func.count().label("cnt"))
+            .where(
+                DownloadAudit.file_key.in_(registered_keys),
+                DownloadAudit.status == IngestStatus.SUCCESS,
+            )
+            .group_by(DownloadAudit.trade_date)
+            .subquery()
+        )
+
+        rows = await session.execute(
+            select(TradingDay.trade_date)
+            .outerjoin(
+                success_counts,
+                success_counts.c.trade_date == TradingDay.trade_date,
+            )
+            .where(
+                TradingDay.is_trading_day == True,  # noqa: E712
+                TradingDay.trade_date.between(from_date, to_date),
+                func.coalesce(success_counts.c.cnt, 0) < len(REGISTERED_KEYS),
+            )
+            .order_by(TradingDay.trade_date)
+        )
+        dates = [row[0] for row in rows]
+
+    if not dates:
+        logger.info("No unprocessed dates in range %s to %s.", from_date, to_date)
+        return
+
+    async with async_session_factory() as session:
+        try:
+            _ = await pipeline.run_range(
+                dates, session_factory=async_session_factory, concurrency=concurrency
+            )
+        except Exception:
+            logger.exception("Pipeline range job failed")
+
+
+@router.post("/trigger/range", status_code=status.HTTP_202_ACCEPTED)
+async def trigger_pipeline_range(
+    body: PipelineTriggerRangeRequest,
+    background_tasks: BackgroundTasks,
+    pipeline: PipelineDep,
+) -> PipelineTriggerRangeResponse:
+    if body.from_date > body.to_date:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail="from_date must be before or equal to to_date",
+        )
+
+    registered_keys = [k.value for k in REGISTERED_KEYS]
+    async with async_session_factory() as session:
+        success_counts = (
+            select(DownloadAudit.trade_date, func.count().label("cnt"))
+            .where(
+                DownloadAudit.file_key.in_(registered_keys),
+                DownloadAudit.status == IngestStatus.SUCCESS,
+            )
+            .group_by(DownloadAudit.trade_date)
+            .subquery()
+        )
+
+        rows = await session.execute(
+            select(TradingDay.trade_date)
+            .outerjoin(
+                success_counts,
+                success_counts.c.trade_date == TradingDay.trade_date,
+            )
+            .where(
+                TradingDay.is_trading_day == True,  # noqa: E712
+                TradingDay.trade_date.between(body.from_date, body.to_date),
+                func.coalesce(success_counts.c.cnt, 0) < len(REGISTERED_KEYS),
+            )
+            .order_by(TradingDay.trade_date)
+        )
+        dates = [row[0] for row in rows]
+
+    if not dates:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail="No unprocessed dates in the requested range",
+        )
+
+    background_tasks.add_task(
+        _run_pipeline_range_job,
+        body.from_date,
+        body.to_date,
+        pipeline,
+        body.concurrency,
+    )
+
+    return PipelineTriggerRangeResponse(
+        from_date=body.from_date,
+        to_date=body.to_date,
+        total_dates=len(dates),
+        message=f"Pipeline triggered for {len(dates)} dates",
+    )
+
+
 @router.get("/status")
 async def get_pipeline_status(
     session: SessionDep,
@@ -75,7 +189,7 @@ async def get_pipeline_status(
     ] = None,
 ) -> PaginatedResponse[PipelineStatusRow]:
     offset, limit = pagination
-    filters = [DownloadAudit.trade_date == DownloadAudit.trade_date]
+    filters: list[Any] = []
 
     if trade_date:
         filters.append(DownloadAudit.trade_date == trade_date)
