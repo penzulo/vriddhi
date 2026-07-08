@@ -1,8 +1,15 @@
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import { ServerPagination } from "#/components/ui/server-pagination.tsx";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "#/components/ui/select.tsx";
 import { SymbolCombobox } from "#/components/ui/symbol-combobox.tsx";
 import {
 	Table,
@@ -12,8 +19,11 @@ import {
 	TableHeader,
 	TableRow,
 } from "#/components/ui/table.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { FoStockChart } from "#/components/ui/fo-stock-chart.tsx";
 import {
 	getListFoEodQueryOptions,
+	useGetFoEodSymbol,
 	useListFoEod,
 	useListFoEodSymbols,
 } from "#/lib/api/endpoints.ts";
@@ -139,6 +149,8 @@ export function FoEodPage() {
 			page: search.page,
 			size: search.size,
 			symbol: search.symbol || undefined,
+			instrument_type: search.instrument_type || undefined,
+			expiry_date: search.expiry_date || undefined,
 		},
 		{ query: { placeholderData: keepPreviousData } },
 	);
@@ -150,15 +162,57 @@ export function FoEodPage() {
 					page: search.page + 1,
 					size: search.size,
 					symbol: search.symbol || undefined,
+					instrument_type: search.instrument_type || undefined,
+					expiry_date: search.expiry_date || undefined,
 				}),
 			);
 		}
-	}, [search.page, search.size, search.symbol, resp, queryClient]);
+	}, [
+		search.page,
+		search.size,
+		search.symbol,
+		search.instrument_type,
+		search.expiry_date,
+		resp,
+		queryClient,
+	]);
 
 	const { data: symbolsData } = useListFoEodSymbols({
 		query: { staleTime: 60 * 60 * 1000 },
 	});
 	const symbols = symbolsData?.symbols ?? [];
+
+	/* ── Chart data (futures) ── */
+	const { data: chartDataRaw, isLoading: chartLoading } = useGetFoEodSymbol(
+		search.symbol ?? "",
+		search.instrument_type === "OPTIDX" || search.instrument_type === "OPTSTK"
+			? undefined
+			: { instrument_type: search.instrument_type || undefined },
+		{ query: { enabled: !!search.symbol } },
+	);
+
+	const expiries = useMemo(() => {
+		if (!chartDataRaw) return [];
+		const seen = new Set<string>();
+		const result: string[] = [];
+		for (const r of chartDataRaw) {
+			const key = r.expiry_date.slice(0, 10);
+			if (!seen.has(key)) {
+				seen.add(key);
+				result.push(key);
+			}
+		}
+		return result.sort();
+	}, [chartDataRaw]);
+
+	const chartData = useMemo(() => {
+		if (!chartDataRaw || !search.expiry_date) return [];
+		return chartDataRaw.filter((r) => r.expiry_date.startsWith(search.expiry_date!));
+	}, [chartDataRaw, search.expiry_date]);
+
+	const isOptionsTab =
+		search.instrument_type === "OPTIDX" ||
+		search.instrument_type === "OPTSTK";
 
 	const items = resp?.items ?? [];
 
@@ -195,14 +249,113 @@ export function FoEodPage() {
 					value={search.symbol}
 					onValueChange={(symbol) =>
 						navigate({
-							search: (prev) => ({ ...prev, symbol, page: 1 }),
+							search: (prev) => ({
+								...prev,
+								symbol,
+								instrument_type: undefined,
+								expiry_date: undefined,
+								page: 1,
+							}),
 						})
 					}
 				/>
+
+				<div className="flex items-center gap-1 rounded-md border p-0.5">
+					<Button
+						variant={
+							!search.instrument_type || search.instrument_type === "FUTSTK"
+								? "default"
+								: "ghost"
+						}
+						size="sm"
+						className="h-7 px-3 text-xs"
+						onClick={() =>
+							navigate({
+								search: (prev) => ({
+									...prev,
+									instrument_type: "FUTSTK",
+									expiry_date: undefined,
+									page: 1,
+								}),
+							})
+						}
+					>
+						Futures
+					</Button>
+					<Button
+						variant={
+							search.instrument_type === "OPTIDX" ||
+							search.instrument_type === "OPTSTK"
+								? "default"
+								: "ghost"
+						}
+						size="sm"
+						className="h-7 px-3 text-xs"
+						onClick={() =>
+							navigate({
+								search: (prev) => ({
+									...prev,
+									instrument_type: "OPTIDX",
+									expiry_date: undefined,
+									page: 1,
+								}),
+							})
+						}
+					>
+						Options
+					</Button>
+				</div>
+
+				{/* TODO: add strike + option_type selectors when Options tab is live */}
+
+				{search.symbol && expiries.length > 0 && (
+					<Select
+						value={search.expiry_date ?? ""}
+						onValueChange={(v) =>
+							navigate({
+								search: (prev) => ({
+									...prev,
+									expiry_date: v || undefined,
+									page: 1,
+								}),
+							})
+						}
+					>
+						<SelectTrigger className="w-36 text-xs font-mono">
+							<SelectValue placeholder="Select expiry…" />
+						</SelectTrigger>
+						<SelectContent>
+							{expiries.map((e) => (
+								<SelectItem key={e} value={e} className="font-mono text-xs">
+									{e}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				)}
+
 				<span className="text-muted-foreground text-xs">
 					{resp?.total ?? 0} total records
 				</span>
 			</div>
+
+			{search.symbol && search.expiry_date && !isOptionsTab && chartData.length > 0 && (
+				<div className="rounded-md border p-4">
+					<h2 className="mb-2 text-xs font-medium text-muted-foreground">
+						{search.symbol} — {search.expiry_date} — Settle Price & OI
+					</h2>
+					{chartLoading ? (
+						<div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+							Loading chart data…
+						</div>
+					) : (
+						<FoStockChart data={chartData} />
+					)}
+				</div>
+			)}
+
+			{/* TODO: Options chart — add LayerChart once strike/type selectors are wired.
+			     For now the table shows options rows when OPTIDX/OPTSTK is selected. */}
 
 			<div className="overflow-x-auto rounded-md border">
 				<Table>
