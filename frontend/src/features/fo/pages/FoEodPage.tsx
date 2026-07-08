@@ -177,9 +177,7 @@ export function FoEodPage() {
 		queryClient,
 	]);
 
-	const { data: symbolsData } = useListFoEodSymbols({
-		query: { staleTime: 60 * 60 * 1000 },
-	});
+	const { data: symbolsData } = useListFoEodSymbols();
 	const symbols = symbolsData?.symbols ?? [];
 
 	/* ── Chart data (futures) ── */

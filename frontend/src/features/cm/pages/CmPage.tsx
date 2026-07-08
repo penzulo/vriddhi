@@ -173,9 +173,7 @@ export function CmPage() {
 		}
 	}, [search.page, search.size, search.symbol, cmResp, queryClient]);
 
-	const { data: symbolsData } = useListCmEodSymbols({
-		query: { staleTime: 24 * 60 * 60 * 1000 },
-	});
+	const { data: symbolsData } = useListCmEodSymbols();
 	const symbols = symbolsData?.symbols ?? [];
 
 	const items = cmResp?.items ?? [];
