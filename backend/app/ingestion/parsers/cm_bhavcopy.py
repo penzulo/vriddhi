@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import ClassVar, Final, override
 
@@ -35,6 +35,37 @@ UDIFF_COLUMNS: Final[frozenset[str]] = frozenset(
     }
 )
 
+# Legacy bhavcopy format (pre-July 2024, used before NSE's UDiFF transition)
+LEGACY_CM_COLUMNS: Final[frozenset[str]] = frozenset(
+    {
+        "SYMBOL",
+        "SERIES",
+        "OPEN",
+        "HIGH",
+        "LOW",
+        "CLOSE",
+        "LAST",
+        "PREVCLOSE",
+        "TOTTRDQTY",
+        "TOTTRDVAL",
+        "TIMESTAMP",
+    }
+)
+
+LEGACY_TO_UDIFF: Final[dict[str, str]] = {
+    "SYMBOL": "TckrSymb",
+    "SERIES": "SctySrs",
+    "OPEN": "OpnPric",
+    "HIGH": "HghPric",
+    "LOW": "LwPric",
+    "CLOSE": "ClsPric",
+    "LAST": "LastPric",
+    "PREVCLOSE": "PrvsClsgPric",
+    "TOTTRDQTY": "TtlTradgVol",
+    "TOTTRDVAL": "TtlTrfVal",
+    "TIMESTAMP": "TradDt",
+}
+
 OUTPUT_COLUMNS: Final[Sequence[str]] = [
     "symbol",
     "trade_date",
@@ -52,15 +83,17 @@ OUTPUT_COLUMNS: Final[Sequence[str]] = [
 
 
 class CmBhavcopyParser(BaseParser):
-    """Parse NSE cash-market EoD bhavcopy (UDiFF CSV) into a typed DataFrame.
+    """Parse NSE cash-market EoD bhavcopy into a typed DataFrame.
+
+    Handles both UDiFF (post-July 2024) and legacy (pre-July 2024) CSV
+    formats by detecting the column set at parse time.
 
     Corresponds to ``FileKey.CM_BHAVCOPY_UDIFF`` — the primary CM data
     source that covers every NSE-listed equity for one trading day.
 
-    The parser:
-
     * reads the full CSV as strings (no early type coercion)
-    * validates that all expected UDiFF columns are present
+    * detects format (UDiFF or legacy) from column names
+    * normalises legacy columns to UDiFF naming, filling defaults
     * filters to ``SctySrs == 'EQ'`` and ``FinInstrmTp == 'STK'``
     * applies type coercion and discards rows with empty symbols or null
       close prices (``rejected_rows``)
@@ -81,9 +114,37 @@ class CmBhavcopyParser(BaseParser):
         logger.info("Parsing CM bhavcopy: %s", path.name)
 
         raw = await asyncio.to_thread(pd.read_csv, path, dtype=str, na_filter=False)
-        # pyright doesn't narrow the union from read_csv's overloads
         assert isinstance(raw, pd.DataFrame)
         total_rows = len(raw)
+        raw.columns = raw.columns.str.strip()
+
+        # ── Detect & normalise format ────────────────────────────────
+        cols = set(raw.columns)
+        is_udiff = cols.issuperset(UDIFF_COLUMNS)
+        is_legacy = cols.issuperset(LEGACY_CM_COLUMNS)
+
+        if is_legacy:
+            logger.info("Detected legacy bhavcopy format for %s", path.name)
+            raw = raw.rename(columns=LEGACY_TO_UDIFF)
+            raw["FinInstrmTp"] = "STK"
+            raw["FinInstrmNm"] = ""
+            raw["ISIN"] = ""
+            raw["TtlNbOfTxsExctd"] = "0"
+            raw["SttlmPric"] = raw["ClsPric"]  # close price as VWAP proxy
+
+            # Legacy TIMESTAMP is DD-Mon-YYYY (e.g. "3-JAN-2005")
+            raw["TradDt"] = raw["TradDt"].map(
+                lambda v: datetime.strptime(v.strip(), "%d-%b-%Y").date().isoformat()
+            )
+        elif not is_udiff:
+            missing_udiff = sorted(UDIFF_COLUMNS - cols)
+            missing_legacy = sorted(LEGACY_CM_COLUMNS - cols)
+            msg = (
+                f"CM bhavcopy {path.name!r} unknown format. "
+                f"Missing UDiFF columns: {missing_udiff}. "
+                f"Missing legacy columns: {missing_legacy}."
+            )
+            raise ValueError(msg)
 
         # ── Schema validation ──────────────────────────────────────────
         missing = self.expected_columns - set(raw.columns)
@@ -113,7 +174,7 @@ class CmBhavcopyParser(BaseParser):
         if trade_date is not None:
             trade_date_val = trade_date
         else:
-            # UDiFF TradDt is ISO-8601 (e.g. "2026-03-06")
+            # TradDt is ISO-8601 in both formats after normalisation
             dt = self._parse_date_iso(filtered["TradDt"].iloc[0])
             assert dt is not None, "Trade date column is empty or invalid"
             trade_date_val = dt
@@ -123,7 +184,6 @@ class CmBhavcopyParser(BaseParser):
         result["symbol"] = filtered["TckrSymb"].str.strip()
         result["trade_date"] = trade_date_val
 
-        # Decimal columns (order must match OUTPUT_COLUMNS)
         for src_col, tgt_col in [
             ("OpnPric", "open"),
             ("HghPric", "high"),
@@ -135,7 +195,6 @@ class CmBhavcopyParser(BaseParser):
         ]:
             result[tgt_col] = to_decimal(filtered[src_col])
 
-        # Integer columns
         result["volume"] = to_int(filtered["TtlTradgVol"])
         result["turnover"] = to_decimal(filtered["TtlTrfVal"])
         result["trades"] = to_int(filtered["TtlNbOfTxsExctd"])

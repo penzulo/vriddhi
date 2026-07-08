@@ -53,7 +53,7 @@ class TestCmBhavcopyParser:
     async def test_parse_schema_mismatch(self, tmp_path: Path) -> None:
         csv = FULL_CSV.replace("ClsPric,", "")
         path = _write_csv(tmp_path, csv)
-        with pytest.raises(ValueError, match="missing columns"):
+        with pytest.raises(ValueError, match="unknown format"):
             await CmBhavcopyParser().parse(path)
 
     async def test_parse_empty_result(self, tmp_path: Path) -> None:
@@ -249,12 +249,18 @@ POI_HEADER = (
 )
 
 POI_FII = "FII,40000,20000,60000,30000,10000,8000,5000,7000,10000,2000,10000,1000,120000,60000"
-POI_DII = "DII,30000,15000,50000,25000,8000,6000,4000,5000,7000,1000,8000,500,100000,46500"
-POI_PRO = "Pro,20000,10000,30000,15000,3000,2000,2000,3000,3000,500,2000,1000,57000,31500"
+POI_DII = (
+    "DII,30000,15000,50000,25000,8000,6000,4000,5000,7000,1000,8000,500,100000,46500"
+)
+POI_PRO = (
+    "Pro,20000,10000,30000,15000,3000,2000,2000,3000,3000,500,2000,1000,57000,31500"
+)
 POI_CLIENT = "Client,10000,5000,30000,20000,20000,15000,10000,8000,5000,3000,5000,3000,80000,51000"
 POI_TOTAL = "TOTAL,100000,50000,170000,90000,41000,31000,21000,23000,25000,6500,25000,5500,357000,189000"
 
-POI_VALID_CSV = "\n".join([POI_TITLE, POI_HEADER, POI_FII, POI_DII, POI_PRO, POI_CLIENT, POI_TOTAL])
+POI_VALID_CSV = "\n".join(
+    [POI_TITLE, POI_HEADER, POI_FII, POI_DII, POI_PRO, POI_CLIENT, POI_TOTAL]
+)
 
 
 def _write_poi_csv(tmp_path: Path, content: str) -> Path:
