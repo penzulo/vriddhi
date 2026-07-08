@@ -18,6 +18,7 @@ import {
 	useListCmEodSymbols,
 } from "#/lib/api/endpoints.ts";
 import type { CmEodRow } from "#/lib/api/model/cmEodRow.ts";
+import { StockChart } from "#/components/ui/stock-chart.tsx";
 
 const routeApi = getRouteApi("/cm");
 
@@ -218,6 +219,15 @@ export function CmPage() {
 					{cmResp?.total ?? 0} total records
 				</span>
 			</div>
+
+			{search.symbol && (
+				<div className="rounded-md border p-4">
+					<h2 className="mb-2 text-xs font-medium text-muted-foreground">
+						{search.symbol} — Price History
+					</h2>
+					<StockChart symbol={search.symbol} />
+				</div>
+			)}
 
 			<div className="overflow-x-auto rounded-md border">
 				<Table>
