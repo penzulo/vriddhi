@@ -16,6 +16,10 @@ export type ListFoEodParams = {
 	 */
 	expiry_date?: string | null;
 	/**
+	 * Instrument type filter (FUTIDX / FUTSTK / OPTIDX / OPTSTK)
+	 */
+	instrument_type?: string | null;
+	/**
 	 * Option type filter (CE / PE)
 	 */
 	option_type?: OptionType | null;

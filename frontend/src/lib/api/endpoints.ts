@@ -28,8 +28,10 @@ import { customInstance } from "../api-mutator.ts";
 import type {
 	CmEodRow,
 	CmSymbolsResponse,
+	FoEodRow,
 	FoSymbolsResponse,
 	GetCmEodSymbolParams,
+	GetFoEodSymbolParams,
 	GetPipelineStatusParams,
 	HTTPValidationError,
 	ListCmEodParams,
@@ -887,6 +889,300 @@ export function useGetCmEodSymbolSuspense<
 	queryKey: DataTag<QueryKey, TData, TError>;
 } {
 	const queryOptions = getGetCmEodSymbolSuspenseQueryOptions(
+		symbol,
+		params,
+		options,
+	);
+
+	const query = useSuspenseQuery(
+		queryOptions,
+		queryClient,
+	) as UseSuspenseQueryResult<TData, TError> & {
+		queryKey: DataTag<QueryKey, TData, TError>;
+	};
+
+	return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Get Fo Eod Symbol
+ */
+export const getFoEodSymbol = (
+	symbol: string,
+	params?: GetFoEodSymbolParams,
+	options?: SecondParameter<typeof customInstance>,
+	signal?: AbortSignal,
+) => {
+	return customInstance<FoEodRow[]>(
+		{ url: `/api/v1/fo/eod/${symbol}`, method: "GET", params, signal },
+		options,
+	);
+};
+
+export const getGetFoEodSymbolQueryKey = (
+	symbol: string,
+	params?: GetFoEodSymbolParams,
+) => {
+	return [`/api/v1/fo/eod/${symbol}`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetFoEodSymbolQueryOptions = <
+	TData = Awaited<ReturnType<typeof getFoEodSymbol>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	symbol: string,
+	params?: GetFoEodSymbolParams,
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof getFoEodSymbol>>, TError, TData>
+		>;
+		request?: SecondParameter<typeof customInstance>;
+	},
+) => {
+	const { query: queryOptions, request: requestOptions } = options ?? {};
+
+	const queryKey =
+		queryOptions?.queryKey ?? getGetFoEodSymbolQueryKey(symbol, params);
+
+	const queryFn: QueryFunction<Awaited<ReturnType<typeof getFoEodSymbol>>> = ({
+		signal,
+	}) => getFoEodSymbol(symbol, params, requestOptions, signal);
+
+	return {
+		queryKey,
+		queryFn,
+		enabled: symbol !== null && symbol !== undefined,
+		...queryOptions,
+	} as UseQueryOptions<
+		Awaited<ReturnType<typeof getFoEodSymbol>>,
+		TError,
+		TData
+	> & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetFoEodSymbolQueryResult = NonNullable<
+	Awaited<ReturnType<typeof getFoEodSymbol>>
+>;
+export type GetFoEodSymbolQueryError = ErrorType<HTTPValidationError>;
+
+export function useGetFoEodSymbol<
+	TData = Awaited<ReturnType<typeof getFoEodSymbol>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	symbol: string,
+	params: undefined | GetFoEodSymbolParams,
+	options: {
+		query: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof getFoEodSymbol>>, TError, TData>
+		> &
+			Pick<
+				DefinedInitialDataOptions<
+					Awaited<ReturnType<typeof getFoEodSymbol>>,
+					TError,
+					Awaited<ReturnType<typeof getFoEodSymbol>>
+				>,
+				"initialData"
+			>;
+		request?: SecondParameter<typeof customInstance>;
+	},
+	queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+	queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetFoEodSymbol<
+	TData = Awaited<ReturnType<typeof getFoEodSymbol>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	symbol: string,
+	params?: GetFoEodSymbolParams,
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof getFoEodSymbol>>, TError, TData>
+		> &
+			Pick<
+				UndefinedInitialDataOptions<
+					Awaited<ReturnType<typeof getFoEodSymbol>>,
+					TError,
+					Awaited<ReturnType<typeof getFoEodSymbol>>
+				>,
+				"initialData"
+			>;
+		request?: SecondParameter<typeof customInstance>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+	queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetFoEodSymbol<
+	TData = Awaited<ReturnType<typeof getFoEodSymbol>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	symbol: string,
+	params?: GetFoEodSymbolParams,
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof getFoEodSymbol>>, TError, TData>
+		>;
+		request?: SecondParameter<typeof customInstance>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+	queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Get Fo Eod Symbol
+ */
+
+export function useGetFoEodSymbol<
+	TData = Awaited<ReturnType<typeof getFoEodSymbol>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	symbol: string,
+	params?: GetFoEodSymbolParams,
+	options?: {
+		query?: Partial<
+			UseQueryOptions<Awaited<ReturnType<typeof getFoEodSymbol>>, TError, TData>
+		>;
+		request?: SecondParameter<typeof customInstance>;
+	},
+	queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+	queryKey: DataTag<QueryKey, TData, TError>;
+} {
+	const queryOptions = getGetFoEodSymbolQueryOptions(symbol, params, options);
+
+	const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+		TData,
+		TError
+	> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+	return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetFoEodSymbolSuspenseQueryOptions = <
+	TData = Awaited<ReturnType<typeof getFoEodSymbol>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	symbol: string,
+	params?: GetFoEodSymbolParams,
+	options?: {
+		query?: Partial<
+			UseSuspenseQueryOptions<
+				Awaited<ReturnType<typeof getFoEodSymbol>>,
+				TError,
+				TData
+			>
+		>;
+		request?: SecondParameter<typeof customInstance>;
+	},
+) => {
+	const { query: queryOptions, request: requestOptions } = options ?? {};
+
+	const queryKey =
+		queryOptions?.queryKey ?? getGetFoEodSymbolQueryKey(symbol, params);
+
+	const queryFn: QueryFunction<Awaited<ReturnType<typeof getFoEodSymbol>>> = ({
+		signal,
+	}) => getFoEodSymbol(symbol, params, requestOptions, signal);
+
+	return { queryKey, queryFn, ...queryOptions } as UseSuspenseQueryOptions<
+		Awaited<ReturnType<typeof getFoEodSymbol>>,
+		TError,
+		TData
+	> & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetFoEodSymbolSuspenseQueryResult = NonNullable<
+	Awaited<ReturnType<typeof getFoEodSymbol>>
+>;
+export type GetFoEodSymbolSuspenseQueryError =
+	ErrorType<HTTPValidationError>;
+
+export function useGetFoEodSymbolSuspense<
+	TData = Awaited<ReturnType<typeof getFoEodSymbol>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	symbol: string,
+	params: undefined | GetFoEodSymbolParams,
+	options: {
+		query: Partial<
+			UseSuspenseQueryOptions<
+				Awaited<ReturnType<typeof getFoEodSymbol>>,
+				TError,
+				TData
+			>
+		>;
+		request?: SecondParameter<typeof customInstance>;
+	},
+	queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+	queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetFoEodSymbolSuspense<
+	TData = Awaited<ReturnType<typeof getFoEodSymbol>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	symbol: string,
+	params?: GetFoEodSymbolParams,
+	options?: {
+		query?: Partial<
+			UseSuspenseQueryOptions<
+				Awaited<ReturnType<typeof getFoEodSymbol>>,
+				TError,
+				TData
+			>
+		>;
+		request?: SecondParameter<typeof customInstance>;
+	},
+	queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+	queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetFoEodSymbolSuspense<
+	TData = Awaited<ReturnType<typeof getFoEodSymbol>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	symbol: string,
+	params?: GetFoEodSymbolParams,
+	options?: {
+		query?: Partial<
+			UseSuspenseQueryOptions<
+				Awaited<ReturnType<typeof getFoEodSymbol>>,
+				TError,
+				TData
+			>
+		>;
+		request?: SecondParameter<typeof customInstance>;
+	},
+	queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+	queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Get Fo Eod Symbol
+ */
+
+export function useGetFoEodSymbolSuspense<
+	TData = Awaited<ReturnType<typeof getFoEodSymbol>>,
+	TError = ErrorType<HTTPValidationError>,
+>(
+	symbol: string,
+	params?: GetFoEodSymbolParams,
+	options?: {
+		query?: Partial<
+			UseSuspenseQueryOptions<
+				Awaited<ReturnType<typeof getFoEodSymbol>>,
+				TError,
+				TData
+			>
+		>;
+		request?: SecondParameter<typeof customInstance>;
+	},
+	queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & {
+	queryKey: DataTag<QueryKey, TData, TError>;
+} {
+	const queryOptions = getGetFoEodSymbolSuspenseQueryOptions(
 		symbol,
 		params,
 		options,

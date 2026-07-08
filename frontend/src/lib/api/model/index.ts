@@ -10,6 +10,7 @@ export * from "./cmSymbolsResponse.ts";
 export * from "./foEodRow.ts";
 export * from "./foSymbolsResponse.ts";
 export * from "./getCmEodSymbolParams.ts";
+export * from "./getFoEodSymbolParams.ts";
 export * from "./getPipelineStatusParams.ts";
 export * from "./hTTPValidationError.ts";
 export * from "./indexSnapshotRow.ts";
