@@ -252,7 +252,6 @@ export function FoEodPage() {
 							search: (prev) => ({
 								...prev,
 								symbol,
-								instrument_type: undefined,
 								expiry_date: undefined,
 								page: 1,
 							}),
@@ -262,11 +261,7 @@ export function FoEodPage() {
 
 				<div className="flex items-center gap-1 rounded-md border p-0.5">
 					<Button
-						variant={
-							!search.instrument_type || search.instrument_type === "FUTSTK"
-								? "default"
-								: "ghost"
-						}
+						variant={search.instrument_type === "FUTSTK" ? "default" : "ghost"}
 						size="sm"
 						className="h-7 px-3 text-xs"
 						onClick={() =>
@@ -385,7 +380,7 @@ export function FoEodPage() {
 					<TableBody>
 						{items.map((row, i) => (
 							<TableRow
-								key={`${row.symbol}-${row.trade_date}-${row.expiry_date}-${row.strike_price}-${i}`}
+								key={`${row.symbol}-${row.trade_date}-${row.expiry_date}-${row.strike_price}-${row.option_type}`}
 							>
 								{COLUMNS.map((column) => (
 									<TableCell

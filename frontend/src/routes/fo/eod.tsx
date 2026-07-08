@@ -10,7 +10,7 @@ export const foEodSearchSchema = z.object({
 	page: z.number().catch(1),
 	size: z.number().catch(50),
 	symbol: z.string().optional(),
-	instrument_type: z.string().optional(),
+	instrument_type: z.string().catch("FUTSTK"),
 	expiry_date: z.string().optional(),
 	sort: z.string().optional(),
 	desc: z.boolean().catch(false),
