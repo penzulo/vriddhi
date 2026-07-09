@@ -1,6 +1,6 @@
 # Vriddhi — Agent Guide
 
-NSE EoD data pipeline: download → parse → load → API → React frontend. Phases 0–3 complete (foundation, async downloader, parsers+loaders, FastAPI). Phase 4 (frontend) not started per `roadmap.html`.
+NSE EoD data pipeline: download → parse → load → API → React frontend. Phases 0–4 complete. Phase 4 (frontend) has 6 route pages (CM screener, F&O contracts, participant OI, indices, pipeline, home) with shadcn sidebar layout, TanStack React Table + Query, and Orval-generated API client.
 
 ## Quick start (from `backend/`)
 
