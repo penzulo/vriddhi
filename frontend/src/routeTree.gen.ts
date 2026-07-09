@@ -9,38 +9,133 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as PipelineRouteImport } from './routes/pipeline'
+import { Route as CmRouteImport } from './routes/cm'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as IndicesIndexRouteImport } from './routes/indices/index'
+import { Route as PipelineTriggerRouteImport } from './routes/pipeline/trigger'
+import { Route as FoParticipantOiRouteImport } from './routes/fo/participant-oi'
+import { Route as FoEodRouteImport } from './routes/fo/eod'
 
+const PipelineRoute = PipelineRouteImport.update({
+  id: '/pipeline',
+  path: '/pipeline',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CmRoute = CmRouteImport.update({
+  id: '/cm',
+  path: '/cm',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const IndicesIndexRoute = IndicesIndexRouteImport.update({
+  id: '/indices/',
+  path: '/indices/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PipelineTriggerRoute = PipelineTriggerRouteImport.update({
+  id: '/trigger',
+  path: '/trigger',
+  getParentRoute: () => PipelineRoute,
+} as any)
+const FoParticipantOiRoute = FoParticipantOiRouteImport.update({
+  id: '/fo/participant-oi',
+  path: '/fo/participant-oi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FoEodRoute = FoEodRouteImport.update({
+  id: '/fo/eod',
+  path: '/fo/eod',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/cm': typeof CmRoute
+  '/pipeline': typeof PipelineRouteWithChildren
+  '/fo/eod': typeof FoEodRoute
+  '/fo/participant-oi': typeof FoParticipantOiRoute
+  '/pipeline/trigger': typeof PipelineTriggerRoute
+  '/indices/': typeof IndicesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/cm': typeof CmRoute
+  '/pipeline': typeof PipelineRouteWithChildren
+  '/fo/eod': typeof FoEodRoute
+  '/fo/participant-oi': typeof FoParticipantOiRoute
+  '/pipeline/trigger': typeof PipelineTriggerRoute
+  '/indices': typeof IndicesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/cm': typeof CmRoute
+  '/pipeline': typeof PipelineRouteWithChildren
+  '/fo/eod': typeof FoEodRoute
+  '/fo/participant-oi': typeof FoParticipantOiRoute
+  '/pipeline/trigger': typeof PipelineTriggerRoute
+  '/indices/': typeof IndicesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/cm'
+    | '/pipeline'
+    | '/fo/eod'
+    | '/fo/participant-oi'
+    | '/pipeline/trigger'
+    | '/indices/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/cm'
+    | '/pipeline'
+    | '/fo/eod'
+    | '/fo/participant-oi'
+    | '/pipeline/trigger'
+    | '/indices'
+  id:
+    | '__root__'
+    | '/'
+    | '/cm'
+    | '/pipeline'
+    | '/fo/eod'
+    | '/fo/participant-oi'
+    | '/pipeline/trigger'
+    | '/indices/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CmRoute: typeof CmRoute
+  PipelineRoute: typeof PipelineRouteWithChildren
+  FoEodRoute: typeof FoEodRoute
+  FoParticipantOiRoute: typeof FoParticipantOiRoute
+  IndicesIndexRoute: typeof IndicesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/pipeline': {
+      id: '/pipeline'
+      path: '/pipeline'
+      fullPath: '/pipeline'
+      preLoaderRoute: typeof PipelineRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cm': {
+      id: '/cm'
+      path: '/cm'
+      fullPath: '/cm'
+      preLoaderRoute: typeof CmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -48,11 +143,56 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/indices/': {
+      id: '/indices/'
+      path: '/indices'
+      fullPath: '/indices/'
+      preLoaderRoute: typeof IndicesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pipeline/trigger': {
+      id: '/pipeline/trigger'
+      path: '/trigger'
+      fullPath: '/pipeline/trigger'
+      preLoaderRoute: typeof PipelineTriggerRouteImport
+      parentRoute: typeof PipelineRoute
+    }
+    '/fo/participant-oi': {
+      id: '/fo/participant-oi'
+      path: '/fo/participant-oi'
+      fullPath: '/fo/participant-oi'
+      preLoaderRoute: typeof FoParticipantOiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/fo/eod': {
+      id: '/fo/eod'
+      path: '/fo/eod'
+      fullPath: '/fo/eod'
+      preLoaderRoute: typeof FoEodRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
+interface PipelineRouteChildren {
+  PipelineTriggerRoute: typeof PipelineTriggerRoute
+}
+
+const PipelineRouteChildren: PipelineRouteChildren = {
+  PipelineTriggerRoute: PipelineTriggerRoute,
+}
+
+const PipelineRouteWithChildren = PipelineRoute._addFileChildren(
+  PipelineRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CmRoute: CmRoute,
+  PipelineRoute: PipelineRouteWithChildren,
+  FoEodRoute: FoEodRoute,
+  FoParticipantOiRoute: FoParticipantOiRoute,
+  IndicesIndexRoute: IndicesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
