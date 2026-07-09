@@ -50,7 +50,10 @@ PARTICIPANT_OI_OUTPUT: Final[Sequence[str]] = [
 _FUTURE_LONG_COLS: Final[list[str]] = ["Future Index Long", "Future Stock Long"]
 _FUTURE_SHORT_COLS: Final[list[str]] = ["Future Index Short", "Future Stock Short"]
 _CALL_LONG_COLS: Final[list[str]] = ["Option Index Call Long", "Option Stock Call Long"]
-_CALL_SHORT_COLS: Final[list[str]] = ["Option Index Call Short", "Option Stock Call Short"]
+_CALL_SHORT_COLS: Final[list[str]] = [
+    "Option Index Call Short",
+    "Option Stock Call Short",
+]
 _PUT_LONG_COLS: Final[list[str]] = ["Option Index Put Long", "Option Stock Put Long"]
 _PUT_SHORT_COLS: Final[list[str]] = ["Option Index Put Short", "Option Stock Put Short"]
 
@@ -99,9 +102,7 @@ class ParticipantOiParser(BaseParser):
 
         result = pd.DataFrame()
         result["participant"] = (
-            raw["Client Type"]
-            .str.strip()
-            .map(lambda x: PARTICIPANT_MAP.get(x))
+            raw["Client Type"].str.strip().map(lambda x: PARTICIPANT_MAP.get(x))
         )
         result["trade_date"] = trade_date_val
 
@@ -113,7 +114,7 @@ class ParticipantOiParser(BaseParser):
                 return 0
             try:
                 return int(float(s))
-            except (ValueError, OverflowError):
+            except ValueError, OverflowError:
                 return 0
 
         for src_cols, tgt_col in [
