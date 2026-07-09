@@ -12,7 +12,7 @@ from app.db.models.index_snapshot import IndexSnapshot
 router = APIRouter()
 
 
-@router.get("")
+@router.get("", operation_id="listIndices")
 async def list_indices(
     session: SessionDep,
     pagination: PaginationDep,

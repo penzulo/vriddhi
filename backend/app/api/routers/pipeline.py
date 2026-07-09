@@ -28,7 +28,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-@router.post("/trigger", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/trigger", status_code=status.HTTP_202_ACCEPTED, operation_id="triggerPipeline"
+)
 async def trigger_pipeline(
     body: PipelineTriggerRequest,
     background_tasks: BackgroundTasks,
@@ -112,7 +114,11 @@ async def _run_pipeline_range_job(
             logger.exception("Pipeline range job failed")
 
 
-@router.post("/trigger/range", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/trigger/range",
+    status_code=status.HTTP_202_ACCEPTED,
+    operation_id="triggerPipelineRange",
+)
 async def trigger_pipeline_range(
     body: PipelineTriggerRangeRequest,
     background_tasks: BackgroundTasks,
@@ -173,7 +179,7 @@ async def trigger_pipeline_range(
     )
 
 
-@router.get("/status")
+@router.get("/status", operation_id="getPipelineStatus")
 async def get_pipeline_status(
     session: SessionDep,
     pagination: PaginationDep,
