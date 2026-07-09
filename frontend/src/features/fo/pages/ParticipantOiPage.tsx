@@ -1,6 +1,6 @@
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import { Loader2 } from "lucide-react";
+import { RefreshButton } from "#/components/ui/refresh-button.tsx";
 import { type ReactNode, useEffect, useState } from "react";
 import { Input } from "#/components/ui/input.tsx";
 import { ServerPagination } from "#/components/ui/server-pagination.tsx";
@@ -107,7 +107,7 @@ export function ParticipantOiPage() {
 	const navigate = useNavigate({ from: "/fo/participant-oi" });
 	const queryClient = useQueryClient();
 
-	const { data: resp, isFetching } = useListParticipantOi(
+	const { data: resp, isFetching, refetch } = useListParticipantOi(
 		{
 			page: search.page,
 			size: search.size,
@@ -166,9 +166,7 @@ export function ParticipantOiPage() {
 		<div className="space-y-4 p-4">
 			<div className="flex items-center gap-2">
 				<h1 className="font-semibold text-lg">Participant Open Interest</h1>
-				{isFetching && (
-					<Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-				)}
+				<RefreshButton refetch={refetch} isFetching={isFetching} />
 			</div>
 
 			<div className="flex flex-wrap items-center gap-3">

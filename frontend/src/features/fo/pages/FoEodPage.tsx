@@ -1,6 +1,6 @@
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import { Loader2 } from "lucide-react";
+import { RefreshButton } from "#/components/ui/refresh-button.tsx";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { ServerPagination } from "#/components/ui/server-pagination.tsx";
 import {
@@ -144,7 +144,7 @@ export function FoEodPage() {
 	const navigate = useNavigate({ from: "/fo/eod" });
 	const queryClient = useQueryClient();
 
-	const { data: resp, isFetching } = useListFoEod(
+	const { data: resp, isFetching, refetch } = useListFoEod(
 		{
 			page: search.page,
 			size: search.size,
@@ -236,9 +236,7 @@ export function FoEodPage() {
 				<h1 className="font-semibold text-lg">
 					F&O Contracts — Daily Bhavcopy
 				</h1>
-				{isFetching && (
-					<Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-				)}
+				<RefreshButton refetch={refetch} isFetching={isFetching} />
 			</div>
 
 			<div className="flex flex-wrap items-center gap-3">

@@ -1,6 +1,7 @@
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { Loader2, Play } from "lucide-react";
+import { RefreshButton } from "#/components/ui/refresh-button.tsx";
 import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
@@ -134,7 +135,7 @@ export function PipelinePage() {
 	const navigate = useNavigate({ from: "/pipeline" });
 	const queryClient = useQueryClient();
 
-	const { data: resp, isFetching } = useGetPipelineStatus(
+	const { data: resp, isFetching, refetch } = useGetPipelineStatus(
 		{
 			page: search.page,
 			size: search.size,
@@ -224,9 +225,7 @@ export function PipelinePage() {
 			<div className="flex items-center justify-between">
 				<div className="flex items-center gap-2">
 					<h1 className="font-semibold text-lg">Pipeline — Ingestion Audit</h1>
-					{isFetching && (
-						<Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-					)}
+					<RefreshButton refetch={refetch} isFetching={isFetching} />
 				</div>
 				{/* Navigate to child route to open the trigger Sheet */}
 				<Button size="sm" asChild>
