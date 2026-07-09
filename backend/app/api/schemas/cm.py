@@ -5,6 +5,23 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class CmSymbolsResponse(BaseModel):
+    """
+    Sorted list of all distinct CM equity symbols in ``cm_eod``.
+
+    Clients should cache this response aggressively (e.g. 1 hour on the
+    frontend) — listed equity symbols change infrequently.
+    """
+
+    symbols: Annotated[
+        list[str],
+        Field(
+            description="Alphabetically sorted list of distinct CM equity symbols.",
+            examples=[["360ONE", "AARTIIND", "ABB", "ABBOTINDIA"]],
+        ),
+    ]
+
+
 class CmEodRow(BaseModel):
     """
     One row per symbol per trading day — NSE cash market EoD bhavcopy.

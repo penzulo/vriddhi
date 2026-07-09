@@ -2,22 +2,42 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Query
-from sqlalchemy import func, select
+from sqlalchemy import distinct, func, select
 
 from app.api.deps import PaginationDep, SessionDep
-from app.api.schemas.cm import CmEodRow
+from app.api.schemas.cm import CmEodRow, CmSymbolsResponse
 from app.api.schemas.common import PaginatedResponse
 from app.db.models.cm_eod import CmEod
 
 router = APIRouter()
 
 
-@router.get("/eod")
+@router.get("/eod/symbols", operation_id="listCmEodSymbols")
+async def list_cm_eod_symbols(
+    session: SessionDep,
+) -> CmSymbolsResponse:
+    """
+    Return the sorted list of all distinct CM equity symbols in ``cm_eod``.
+
+    Uses the ``ix_cm_eod_symbol`` index for a fast index-only scan.
+    Cache aggressively on the client — the universe of listed equities
+    changes infrequently.
+    """
+    symbols = (
+        await session.scalars(
+            select(distinct(CmEod.symbol)).order_by(CmEod.symbol.asc())
+        )
+    ).all()
+    return CmSymbolsResponse(symbols=list(symbols))
+
+
+@router.get("/eod", operation_id="listCmEod")
 async def list_cm_eod(
     session: SessionDep,
     pagination: PaginationDep,
     symbol: Annotated[
-        str | None, Query(description="Symbol filter (partial match)")
+        str | None,
+        Query(description="Exact symbol filter — use values from /eod/symbols"),
     ] = None,
     from_date: Annotated[date | None, Query(alias="from")] = None,
     to_date: Annotated[date | None, Query(alias="to")] = None,
@@ -28,7 +48,9 @@ async def list_cm_eod(
     filters = [CmEod.trade_date == CmEod.trade_date]
 
     if symbol:
-        filters.append(CmEod.symbol.ilike(f"%{symbol}%"))
+        # Exact equality — uses ix_cm_eod_symbol B-tree index.
+        # Previously used ilike("%symbol%") which forced a full sequential scan.
+        filters.append(CmEod.symbol == symbol)
     if from_date:
         filters.append(CmEod.trade_date >= from_date)
     if to_date:
@@ -64,7 +86,7 @@ async def list_cm_eod(
     )
 
 
-@router.get("/eod/{symbol}")
+@router.get("/eod/{symbol}", operation_id="getCmEodSymbol")
 async def get_cm_eod_symbol(
     symbol: str,
     session: SessionDep,
