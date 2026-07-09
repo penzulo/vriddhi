@@ -26,9 +26,7 @@ def make_response(
     r.ok = 200 <= status_code < 300
     r.headers = headers or {}
     r.encoding = "utf-8"
-    r.reason = {200: "OK", 403: "Forbidden", 404: "Not Found"}.get(
-        status_code, "Error"
-    )
+    r.reason = {200: "OK", 403: "Forbidden", 404: "Not Found"}.get(status_code, "Error")
     return r
 
 
@@ -52,9 +50,11 @@ def make_mock_session(
     mock_client = AsyncMock()
 
     if error == "timeout":
+
         async def side_effect(*args, **kwargs):
             raise Timeout("Timed out")
     elif error == "connect":
+
         async def side_effect(*args, **kwargs):
             raise ConnectionError("Connection refused")
     elif responses is not None:
@@ -70,6 +70,7 @@ def make_mock_session(
                 )
                 raise RuntimeError(msg) from None
     else:
+
         async def side_effect(*args, **kwargs):
             return make_response(status_code=200, content=b"ok")
 

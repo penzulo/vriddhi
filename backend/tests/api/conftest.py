@@ -1,5 +1,5 @@
 from collections.abc import AsyncGenerator
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from unittest.mock import AsyncMock
 
@@ -7,7 +7,7 @@ import pytest_asyncio
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from app.api.deps import get_db, get_pipeline, get_calendar
+from app.api.deps import get_calendar, get_db, get_pipeline
 from app.api.routers.cm import router as cm_router
 from app.api.routers.fo import router as fo_router
 from app.api.routers.indices import router as indices_router
@@ -22,7 +22,7 @@ from app.db.models.participant_oi import ParticipantOi
 
 
 @pytest_asyncio.fixture
-async def test_app(session) -> AsyncGenerator[AsyncClient, None]:
+async def test_app(session) -> AsyncGenerator[AsyncClient]:
     app = FastAPI()
     app.dependency_overrides[get_db] = lambda: session
     app.dependency_overrides[get_pipeline] = lambda: AsyncMock()
@@ -239,7 +239,7 @@ async def seed_ingestion_log(session) -> list[DownloadAudit]:
             rows_skipped=50,
             rows_rejected=0,
             error_message=None,
-            created_at=datetime(2026, 3, 6, 15, 30, tzinfo=timezone.utc),
+            created_at=datetime(2026, 3, 6, 15, 30, tzinfo=UTC),
         ),
         DownloadAudit(
             trade_date=_BASE_DATE,
@@ -251,7 +251,7 @@ async def seed_ingestion_log(session) -> list[DownloadAudit]:
             rows_skipped=50,
             rows_rejected=0,
             error_message=None,
-            created_at=datetime(2026, 3, 6, 15, 35, tzinfo=timezone.utc),
+            created_at=datetime(2026, 3, 6, 15, 35, tzinfo=UTC),
         ),
         DownloadAudit(
             trade_date=date(2026, 3, 5),
@@ -263,7 +263,7 @@ async def seed_ingestion_log(session) -> list[DownloadAudit]:
             rows_skipped=0,
             rows_rejected=0,
             error_message="HTTP 404: file not found",
-            created_at=datetime(2026, 3, 5, 15, 30, tzinfo=timezone.utc),
+            created_at=datetime(2026, 3, 5, 15, 30, tzinfo=UTC),
         ),
     ]
     session.add_all(rows)

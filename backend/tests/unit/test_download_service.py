@@ -35,7 +35,11 @@ class TestDownloadEodSentinelKeys:
         mock_session = make_mock_session()
         async with NSESession(client=mock_session) as session:
             service = DownloadService(session=session, calendar=_FakeCalendar())
-            with mock.patch.object(NSEUrlBuilder, "build_urls", return_value={FileKey.FO_COMBINED_OI: "SKIP"}):
+            with mock.patch.object(
+                NSEUrlBuilder,
+                "build_urls",
+                return_value={FileKey.FO_COMBINED_OI: "SKIP"},
+            ):
                 summary = await service.download_eod(trade_date=udiff_date)
 
         assert len(summary.results) == 1
@@ -49,7 +53,9 @@ class TestDownloadEodSentinelKeys:
         mock_session = make_mock_session()
         async with NSESession(client=mock_session) as session:
             service = DownloadService(session=session, calendar=_FakeCalendar())
-            with mock.patch.object(NSEUrlBuilder, "build_urls", return_value={FileKey.FII_DII_NSE: None}):
+            with mock.patch.object(
+                NSEUrlBuilder, "build_urls", return_value={FileKey.FII_DII_NSE: None}
+            ):
                 summary = await service.download_eod(trade_date=udiff_date)
 
         assert len(summary.results) == 1
@@ -85,7 +91,9 @@ class TestDownloadEodSuccess:
         assert r.path.read_bytes() == CSV_BYTES
         assert r.error is None
 
-    async def test_success_returns_empty_extracted_for_non_zip(self, udiff_date, tmp_path):
+    async def test_success_returns_empty_extracted_for_non_zip(
+        self, udiff_date, tmp_path
+    ):
         url = "https://nsearchives.nseindia.com/content/test/shortselling.csv"
         mock_urls = {FileKey.CM_SHORT_SELLING: url}
         mock_session = make_mock_session()
@@ -158,7 +166,9 @@ class TestDownloadEodFetchErrors:
             mock_session.get = mock.AsyncMock(
                 side_effect=[
                     make_response(status_code=HTTPStatus.FORBIDDEN),
-                    seed_ok, seed_ok, seed_ok,
+                    seed_ok,
+                    seed_ok,
+                    seed_ok,
                     make_response(status_code=HTTPStatus.FORBIDDEN),
                 ]
             )
@@ -216,7 +226,9 @@ class TestDownloadEodFetchErrors:
             mock_session.get = mock.AsyncMock(
                 side_effect=[
                     make_response(status_code=HTTPStatus.FORBIDDEN),
-                    seed_ok, seed_ok, seed_ok,
+                    seed_ok,
+                    seed_ok,
+                    seed_ok,
                     make_response(status_code=200, content=CSV_BYTES),
                 ]
             )
@@ -236,7 +248,9 @@ class TestDownloadEodFetchErrors:
 
 
 class TestDownloadEodBadZip:
-    async def test_non_zip_bytes_for_zip_key_returns_bad_zip(self, udiff_date, tmp_path):
+    async def test_non_zip_bytes_for_zip_key_returns_bad_zip(
+        self, udiff_date, tmp_path
+    ):
         url = "https://nse.com/test/bhavcopy.csv.zip"
         mock_urls = {FileKey.CM_BHAVCOPY_UDIFF: url}
         mock_session = make_mock_session()
@@ -261,7 +275,9 @@ class TestDownloadEodBadZip:
 
 
 class TestDownloadEodSummaryProperties:
-    async def test_all_critical_succeeded_true_when_no_failures(self, udiff_date, tmp_path):
+    async def test_all_critical_succeeded_true_when_no_failures(
+        self, udiff_date, tmp_path
+    ):
         url = "https://nse.com/test/shortselling.csv"
         mock_urls = {
             FileKey.CM_SHORT_SELLING: url,

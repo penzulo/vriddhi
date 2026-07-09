@@ -76,7 +76,9 @@ class TestGetCmEodSymbol:
         assert len(data) == 2
         assert all(item["symbol"] == "RELIANCE" for item in data)
 
-    async def test_unknown_symbol_returns_empty_list(self, test_app, seed_cm_eod) -> None:
+    async def test_unknown_symbol_returns_empty_list(
+        self, test_app, seed_cm_eod
+    ) -> None:
         resp = await test_app.get("/api/v1/cm/eod/NONEXISTENT")
         assert resp.status_code == 200
         assert resp.json() == []

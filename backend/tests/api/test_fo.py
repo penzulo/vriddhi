@@ -40,7 +40,9 @@ class TestListFoEod:
 
 
 class TestListParticipantOi:
-    async def test_returns_paginated_results(self, test_app, seed_participant_oi) -> None:
+    async def test_returns_paginated_results(
+        self, test_app, seed_participant_oi
+    ) -> None:
         resp = await test_app.get("/api/v1/fo/participant-oi")
         assert resp.status_code == 200
         data = resp.json()

@@ -1,5 +1,7 @@
 class TestListIndices:
-    async def test_returns_paginated_results(self, test_app, seed_index_snapshot) -> None:
+    async def test_returns_paginated_results(
+        self, test_app, seed_index_snapshot
+    ) -> None:
         resp = await test_app.get("/api/v1/indices")
         assert resp.status_code == 200
         data = resp.json()

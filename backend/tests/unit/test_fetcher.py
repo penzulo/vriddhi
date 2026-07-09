@@ -32,7 +32,9 @@ class TestFetchSuccess:
         assert result == OK_BYTES
 
     async def test_empty_response_body(self) -> None:
-        mock = make_mock_session(responses=[make_response(status_code=200, content=b"")])
+        mock = make_mock_session(
+            responses=[make_response(status_code=200, content=b"")]
+        )
         fetcher = FileFetcher(session=mock)
         result = await fetcher.fetch(url=TEST_URL)
         assert result == b""

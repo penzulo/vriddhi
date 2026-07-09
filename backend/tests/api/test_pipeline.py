@@ -75,7 +75,9 @@ class TestPipelineTrigger:
 
 
 class TestPipelineStatus:
-    async def test_returns_paginated_results(self, test_app, seed_ingestion_log) -> None:
+    async def test_returns_paginated_results(
+        self, test_app, seed_ingestion_log
+    ) -> None:
         resp = await test_app.get("/api/v1/pipeline/status")
         assert resp.status_code == 200
         data = resp.json()
@@ -130,6 +132,7 @@ class TestPipelineStatus:
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 async def _make_mock_calendar(*, trading_day: bool):
     from unittest.mock import AsyncMock

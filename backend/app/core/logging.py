@@ -66,7 +66,9 @@ class _PlainTracebackFormatter(_TracebackFormatter):
 
     def _prepare_log_data(self, record: logging.LogRecord) -> dict:
         log_data = {
-            "asctime": getattr(record, "asctime", self.formatTime(record, self.datefmt)),
+            "asctime": getattr(
+                record, "asctime", self.formatTime(record, self.datefmt)
+            ),
             "name": record.name,
             "levelname": record.levelname,
             "message": record.getMessage(),
@@ -75,7 +77,12 @@ class _PlainTracebackFormatter(_TracebackFormatter):
         return log_data
 
     def _serialise(self, data: dict) -> str:
-        parts = [data["asctime"], f"[{data['levelname']}]", data["name"] + ":", data["message"]]
+        parts = [
+            data["asctime"],
+            f"[{data['levelname']}]",
+            data["name"] + ":",
+            data["message"],
+        ]
         line = " ".join(parts)
         tb = data.get("traceback")
         if tb:
