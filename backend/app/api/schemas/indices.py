@@ -34,29 +34,32 @@ class IndexSnapshotRow(BaseModel):
         ),
     ]
     open: Annotated[
-        Decimal,
+        Decimal | None,
         Field(
+            default=None,
             description="Index opening value for the session.",
             ge=0,
             examples=[18500.50, 24500.00],
         ),
-    ]
+    ] = None
     high: Annotated[
-        Decimal,
+        Decimal | None,
         Field(
+            default=None,
             description="Index high value during the session.",
             ge=0,
             examples=[18620.30, 24650.80],
         ),
-    ]
+    ] = None
     low: Annotated[
-        Decimal,
+        Decimal | None,
         Field(
+            default=None,
             description="Index low value during the session.",
             ge=0,
             examples=[18390.10, 24320.40],
         ),
-    ]
+    ] = None
     close: Annotated[
         Decimal | None,
         Field(
@@ -78,19 +81,21 @@ class IndexSnapshotRow(BaseModel):
         ),
     ]
     change_pts: Annotated[
-        Decimal,
+        Decimal | None,
         Field(
+            default=None,
             description="Absolute point change from the previous close.",
             examples=[129.95, -45.60],
         ),
-    ]
+    ] = None
     change_pct: Annotated[
-        Decimal,
+        Decimal | None,
         Field(
+            default=None,
             description="Percentage change from the previous close.",
             examples=[0.70, -0.25],
         ),
-    ]
+    ] = None
     volume: Annotated[
         int,
         Field(
@@ -100,13 +105,14 @@ class IndexSnapshotRow(BaseModel):
         ),
     ]
     turnover: Annotated[
-        Decimal,
+        Decimal | None,
         Field(
+            default=None,
             description="Total turnover in crores (₹) for the session.",
             ge=0,
             examples=[125000.00, 198500.00],
         ),
-    ]
+    ] = None
     pe_ratio: Annotated[
         Decimal | None,
         Field(
