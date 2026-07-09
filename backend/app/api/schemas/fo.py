@@ -7,6 +7,24 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core.enums import OptionType, ParticipantType
 
 
+class FoSymbolsResponse(BaseModel):
+    """
+    Sorted list of all distinct F&O symbols in ``fo_eod``.
+
+    Clients should cache this response aggressively (e.g. 1 hour on the
+    frontend) — the universe of F&O stocks changes at most once per month
+    when NSE revises its F&O eligibility list.
+    """
+
+    symbols: Annotated[
+        list[str],
+        Field(
+            description="Alphabetically sorted list of distinct F&O symbols.",
+            examples=[["360ONE", "AARTIIND", "ABB", "ABBOTINDIA"]],
+        ),
+    ]
+
+
 class FoEodRow(BaseModel):
     """
     One row per symbol/expiry per trading day — NSE F&O EoD bhavcopy.
