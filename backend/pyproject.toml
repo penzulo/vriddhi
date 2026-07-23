@@ -12,6 +12,7 @@ authors = [
 dependencies = [
   "aiofiles>=25.1.0",
   "alembic>=1.18.4",
+  "arq>=0.28",
   "asyncpg>=0.31.0",
   "curl-cffi>=0.15.0",
   "fastapi[standard-no-fastapi-cloud-cli]>=0.136.1",
@@ -19,6 +20,7 @@ dependencies = [
   "pandas-market-calendars>=5.3.2",
   "pydantic-settings>=2.14.1",
   "python-json-logger>=2.0.0",
+  "redis[hiredis]>=5",
 ]
 
 [project.scripts]
