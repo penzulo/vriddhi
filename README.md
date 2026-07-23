@@ -10,10 +10,10 @@ Built to replace a fragile, monolithic Dash application with a maintainable, tes
 
 ## What it does
 
-- Downloads all NSE EoD reports daily — CM bhavcopy, F&O bhavcopy, participant OI, market activity, bulk/block deals, short selling, 52-week high/low, index snapshots, ETF data, SPAN files
-- Backfills historical data from 2005 using an async concurrent downloader with full NSE holiday awareness
+- Downloads NSE EoD reports — CM bhavcopy, F&O bhavcopy, participant OI, index snapshots
+- Backfills historical data from 2005 using an async concurrent downloader with NSE holiday awareness
 - Parses raw CSVs and ZIP archives into typed, validated DataFrames and bulk-loads them into Postgres using asyncpg's binary COPY protocol
-- Exposes a FastAPI REST API with a generated TypeScript client for the frontend
+- Exposes a FastAPI REST API with Redis-backed task queue (arq) for pipeline orchestration
 - Provides a React screener dashboard with filters, OHLCV charts, F&O OI, and participant data
 
 ---
@@ -22,9 +22,9 @@ Built to replace a fragile, monolithic Dash application with a maintainable, tes
 
 ```
 NSE website
-    │  httpx.AsyncClient + retry
+    │  curl_cffi.AsyncSession + retry/backoff
     ▼
-app/ingestion/downloader/     ← async download, no framework coupling
+app/ingestion/downloader/     ← async download via curl-impersonate
     │  raw files on disk (data/raw/YYYYMMDD/)
     ▼
 app/ingestion/parsers/        ← pandas: CSV → typed DataFrame
@@ -33,9 +33,9 @@ app/ingestion/parsers/        ← pandas: CSV → typed DataFrame
 app/ingestion/loaders/        ← asyncpg COPY: DataFrame → Postgres
     │
     ▼
-PostgreSQL                    ← Alembic-managed schema, partitioned by year
-    │
-    ▼
+PostgreSQL                    ← Alembic-managed schema, BRIN-indexed
+    ▲
+    │  Redis + arq (job queue)
 app/api/                      ← FastAPI: SQLAlchemy 2.0 async reads, uvloop
     │  OpenAPI schema → orval → typed axios + TanStack Query hooks
     ▼
@@ -52,13 +52,16 @@ Dependency flow is strictly one-way: `core → db → ingestion → api`. Nothin
 |---|---|---|
 | Runtime | Python 3.14, uv | Fast installs, deterministic lockfile |
 | Event loop | uvloop | libuv-backed, significant I/O throughput gains |
-| HTTP client | httpx | Async-first, HTTP/2, excellent DX |
+| HTTP client | curl-cffi | Browser-impersonation, bypasses NSE anti-scraping |
 | DB driver (writes) | asyncpg + COPY | Fastest bulk insert path into Postgres |
 | ORM (reads) | SQLAlchemy 2.0 async | Type-safe queries for the API read path |
 | Migrations | Alembic | Autogenerate, upgrade + downgrade scripts |
 | Data wrangling | pandas | CSV parsing, type coercion, transform |
+| Job queue | arq + Redis | Lightweight async task queue for pipeline orchestration |
 | API framework | FastAPI + Pydantic v2 | OpenAPI generation, typed request/response |
-| Frontend | React + Vite | |
+| Frontend | React 19 + Vite | |
+| Routing | TanStack Router | File-based, type-safe routing |
+| UI | shadcn/ui + Tailwind v4 | Radix primitives, CSS variables |
 | API client | orval + TanStack Query + axios | Generated typed hooks from OpenAPI schema |
 | Charts | Recharts | |
 
@@ -70,29 +73,37 @@ Dependency flow is strictly one-way: `core → db → ingestion → api`. Nothin
 vriddhi/
 ├── backend/
 │   ├── app/
-│   │   ├── core/           # config, enums, exceptions, logging — no app imports
-│   │   ├── db/             # SQLAlchemy models, asyncpg bulk loader, session
+│   │   ├── core/             # config (pydantic-settings), enums, exceptions, logging
+│   │   ├── db/               # SQLAlchemy models, asyncpg bulk loader, session
 │   │   │   └── models/
 │   │   ├── ingestion/
-│   │   │   ├── downloader/ # session, fetcher, writer, extractor, service
-│   │   │   ├── parsers/    # one parser per file key, BaseParser ABC
-│   │   │   ├── loaders/    # one loader per table, BaseLoader ABC
-│   │   │   └── pipeline.py # IngestionPipeline — ties all three stages together
+│   │   │   ├── downloader/   # NSESession (curl_cffi), fetcher, writer, extractor, service
+│   │   │   ├── parsers/      # one per FileKey, BaseParser ABC (4 registered)
+│   │   │   ├── loaders/      # one per table, BaseLoader ABC (4 registered)
+│   │   │   ├── pipeline.py   # IngestionPipeline — orchestrates all three stages
+│   │   │   ├── arq_worker.py # arq worker — runs pipeline jobs from Redis queue
+│   │   │   ├── backfill.py   # CLI entrypoint (uv run backfill)
+│   │   │   └── seed_calendar.py  # CLI entrypoint (uv run seed)
 │   │   ├── api/
-│   │   │   ├── routers/    # cm, fo, indices, pipeline
-│   │   │   └── schemas/    # Pydantic response models
-│   │   └── migrations/     # Alembic versions
-│   ├── scripts/
-│   │   ├── seed_calendar.py
-│   │   └── backfill.py
+│   │   │   ├── routers/      # cm, fo, indices, pipeline, pipeline_ws
+│   │   │   └── schemas/      # Pydantic request/response models
+│   │   └── migrations/       # Alembic versions
+│   ├── scripts/              # init-test-db.sh
 │   ├── tests/
 │   │   ├── unit/
 │   │   ├── integration/
 │   │   └── api/
-│   └── docs/decisions/     # Architecture Decision Records
+│   ├── docs/decisions/       # Architecture Decision Records
+│   ├── docker-compose.yml    # Postgres + Redis + arq-worker
+│   └── Dockerfile
 └── frontend/
-    └── src/
-        └── client/         # orval-generated, do not edit by hand
+    ├── src/
+    │   ├── routes/            # TanStack Router file-based routes
+    │   ├── components/        # shadcn/ui components
+    │   ├── lib/api/           # orval-generated API client
+    │   └── ...
+    ├── orval.config.ts
+    └── components.json        # shadcn/ui config
 ```
 
 ---
@@ -101,9 +112,10 @@ vriddhi/
 
 ### Prerequisites
 
-- Python 3.12+
+- Python 3.14+
 - [uv](https://docs.astral.sh/uv/)
-- PostgreSQL 15+
+- PostgreSQL 16+
+- Docker + Docker Compose (for Postgres + Redis)
 - Node.js 20+ (frontend)
 
 ### Backend
@@ -111,18 +123,21 @@ vriddhi/
 ```bash
 cd backend
 
+# Configure environment
+cp .env.example .env.dev
+# edit .env.dev — set DB_USER, DB_PASSWORD, DB_NAME
+
+# Start Postgres + Redis
+docker compose up -d
+
 # Install dependencies
 uv sync
-
-# Configure environment
-cp .env.example .env
-# edit .env — set DATABASE_URL and RAW_DATA_DIR at minimum
 
 # Run migrations
 uv run alembic upgrade head
 
-# Seed the trading calendar (2005 → present)
-uv run python scripts/seed_calendar.py
+# Seed the trading calendar (2005 → ~2027)
+uv run seed
 
 # Start the API
 uv run uvicorn app.api.app:create_app --factory --host 0.0.0.0 --port 8000 --loop uvloop
@@ -131,11 +146,22 @@ uv run uvicorn app.api.app:create_app --factory --host 0.0.0.0 --port 8000 --loo
 ### Backfill historical data
 
 ```bash
-# Full backfill from 2005 — takes several hours, resumable
-uv run python scripts/backfill.py --from 2005-01-01 --to today --concurrency 8
+# Full backfill from 2005
+uv run backfill --from 2005-01-01 --to today --concurrency 8
+```
 
+### Trigger via API (with Redis + arq-worker running)
+
+```bash
 # Single date
-uv run python scripts/backfill.py --date 2024-03-15
+curl -X POST -H 'Content-Type: application/json' \
+  -d '{"trade_date":"2026-07-06"}' \
+  localhost:8000/api/v1/pipeline/trigger
+
+# Date range
+curl -X POST -H 'Content-Type: application/json' \
+  -d '{"from_date":"2026-07-01","to_date":"2026-07-06","concurrency":4}' \
+  localhost:8000/api/v1/pipeline/trigger/range
 ```
 
 ### Frontend
@@ -155,15 +181,23 @@ npm run dev
 
 ## Environment variables
 
+Configured via `backend/.env.dev` (`pydantic-settings`).
+
 | Variable | Required | Description |
 |---|---|---|
-| `DATABASE_URL` | Yes | `postgresql+asyncpg://user:pass@host/db` |
-| `RAW_DATA_DIR` | Yes | Absolute path for raw downloaded files |
-| `NSE_REQUEST_DELAY` | No | Seconds between requests (default 1.5) |
+| `DB_HOST` | Yes | Postgres host |
+| `DB_PORT` | Yes | Postgres port |
+| `DB_USER` | Yes | Postgres user |
+| `DB_PASSWORD` | Yes | Postgres password |
+| `DB_NAME` | Yes | Postgres database name |
+| `TEST_DB_NAME` | Yes | Separate DB for tests (validated ≠ `DB_NAME`) |
+| `REDIS_URL` | No | Default `redis://localhost:6379/0` |
+| `RAW_DATA_DIR` | No | Path for raw downloaded files (default `data/raw`) |
+| `NSE_TIMEOUT_TOTAL` | No | HTTP timeout in seconds (default 30) |
 | `NSE_MAX_RETRIES` | No | Download retry limit (default 3) |
-| `NSE_TIMEOUT` | No | HTTP timeout in seconds (default 30) |
 | `PIPELINE_CONCURRENCY` | No | Backfill concurrent connections (default 8) |
-| `LOG_LEVEL` | No | `DEBUG` / `INFO` / `WARNING` (default `INFO`) |
+| `LOG_FILE` | No | Path for JSONL log file (optional) |
+| `CORS_ORIGINS` | No | Comma-separated list (default `http://localhost:5173`) |
 
 ---
 
@@ -171,12 +205,13 @@ npm run dev
 
 | Market | Source files |
 |---|---|
-| Cash Market | CM UDiFF bhavcopy, market activity (MTO), bulk deals, block deals, short selling, 52-week high/low |
-| Futures & Options | F&O UDiFF bhavcopy, participant OI, participant volume, market activity, security ban list, SPAN |
+| Cash Market | CM UDiFF bhavcopy |
+| Futures & Options | F&O UDiFF bhavcopy, participant OI |
 | Indices | Index snapshots |
-| ETF | ETF EoD via NSE JSON API |
 
-Historical coverage starts from 2005-01-01. Pre-July 2024 files use the legacy bhavcopy format; post-July 2024 use NSE's UDiFF format. Both are handled transparently by the parsers.
+4 of ~20 `FileKey`s are registered with parsers + loaders. Unregistered keys are silently skipped.
+
+Historical coverage from 2005-01-01. Pre-July 2024 files use legacy bhavcopy format; post-July 2024 use NSE's UDiFF format. Both handled transparently.
 
 ---
 
@@ -192,28 +227,40 @@ uv run pytest tests/unit/
 # With coverage
 uv run pytest --cov=app --cov-report=term-missing
 
-# Type checking
-uv run pyright app/
+# Lint + typecheck
+uv run ruff check . && uv run pyright app/
 
-# Regenerate frontend API client (after API changes)
-cd frontend && npx orval
+# Format
+uv run ruff format .
+
+# New migration
+uv run alembic revision --autogenerate -m "..."
+```
+
+### Frontend
+
+```bash
+cd frontend
+npm run dev          # dev server
+npm run build        # production build
+npm run check        # biome lint + format
+npm run api:gen      # regenerate API client from OpenAPI
 ```
 
 ### Architecture Decision Records
 
-Design decisions are documented in `docs/decisions/`. Read these before making structural changes — they record not just what was decided but what was explicitly ruled out and why.
+Design decisions are documented in `backend/docs/decisions/`. Read these before making structural changes.
 
 ---
 
 ## Caveats
 
-- NSE's website requires browser-like headers and a valid session cookie. The downloader handles cookie acquisition automatically but NSE can change their anti-scraping measures at any time.
-- Bulk deals and block deals URLs are undated static files on NSE's server — they always reflect the current day's data. Historical bulk/block deal data must be sourced separately.
-- The SPAN file parser exposes metadata only. Raw SPAN binary parsing is out of scope.
+- NSE's website requires browser-like headers and valid session cookies. The downloader uses `curl_cffi` (curl-impersonate) to handle this, but NSE can change anti-scraping measures at any time.
+- Only 4 of ~20 NSE file keys are currently parsed and loaded. The remaining keys (bulk deals, block deals, short selling, ETF, SPAN, etc.) are downloaded but silently skipped.
 - This project is for personal research and educational use. Comply with NSE's terms of service.
 
 ---
 
 ## Acknowledgement
 
-Originally conceived by my father as a personal market research tool after a job loss. This rewrite exists to make that work survive and be maintainable. The URL patterns, file format research, and domain knowledge in `nse_downloader.py` are entirely his.
+Originally conceived by my father as a personal market research tool after a job loss. This rewrite exists to make that work survive and be maintainable. The URL patterns, file format research, and domain knowledge are entirely his.
