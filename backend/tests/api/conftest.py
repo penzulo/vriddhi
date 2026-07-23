@@ -7,7 +7,7 @@ import pytest_asyncio
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from app.api.deps import get_calendar, get_db, get_pipeline
+from app.api.deps import get_arq_pool, get_calendar, get_db, get_redis
 from app.api.routers.cm import router as cm_router
 from app.api.routers.fo import router as fo_router
 from app.api.routers.indices import router as indices_router
@@ -25,8 +25,9 @@ from app.db.models.participant_oi import ParticipantOi
 async def test_app(session) -> AsyncGenerator[AsyncClient]:
     app = FastAPI()
     app.dependency_overrides[get_db] = lambda: session
-    app.dependency_overrides[get_pipeline] = lambda: AsyncMock()
     app.dependency_overrides[get_calendar] = lambda: AsyncMock()
+    app.dependency_overrides[get_arq_pool] = lambda: AsyncMock()
+    app.dependency_overrides[get_redis] = lambda: AsyncMock()
 
     prefix = settings.API_V1_STR
     app.include_router(cm_router, prefix=f"{prefix}/cm")

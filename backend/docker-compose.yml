@@ -18,5 +18,36 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  arq-worker:
+    build:
+      context: .
+    command: uv run arq app.ingestion.arq_worker.WorkerSettings
+    volumes:
+      - .:/app
+    depends_on:
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_started
+    env_file:
+      - ./.env.dev
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DB_HOST: db
+
 volumes:
   pgdata:
+  redis_data:
