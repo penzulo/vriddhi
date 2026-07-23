@@ -1,8 +1,8 @@
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import { RefreshButton } from "#/components/ui/refresh-button.tsx";
 import { type ReactNode, useEffect, useState } from "react";
 import { Input } from "#/components/ui/input.tsx";
+import { RefreshButton } from "#/components/ui/refresh-button.tsx";
 import { ServerPagination } from "#/components/ui/server-pagination.tsx";
 import {
 	Table,
@@ -107,7 +107,11 @@ export function ParticipantOiPage() {
 	const navigate = useNavigate({ from: "/fo/participant-oi" });
 	const queryClient = useQueryClient();
 
-	const { data: resp, isFetching, refetch } = useListParticipantOi(
+	const {
+		data: resp,
+		isFetching,
+		refetch,
+	} = useListParticipantOi(
 		{
 			page: search.page,
 			size: search.size,
@@ -207,8 +211,8 @@ export function ParticipantOiPage() {
 						</TableRow>
 					</TableHeader>
 					<TableBody>
-						{items.map((row, i) => (
-							<TableRow 								key={`${row.trade_date}-${row.participant}`}>
+						{items.map((row, _i) => (
+							<TableRow key={`${row.trade_date}-${row.participant}`}>
 								{COLUMNS.map((column) => (
 									<TableCell
 										key={column.key}

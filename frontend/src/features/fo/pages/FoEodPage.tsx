@@ -1,8 +1,9 @@
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import { RefreshButton } from "#/components/ui/refresh-button.tsx";
 import { type ReactNode, useEffect, useMemo } from "react";
-import { ServerPagination } from "#/components/ui/server-pagination.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { FoStockChart } from "#/components/ui/fo-stock-chart.tsx";
+import { RefreshButton } from "#/components/ui/refresh-button.tsx";
 import {
 	Select,
 	SelectContent,
@@ -10,6 +11,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select.tsx";
+import { ServerPagination } from "#/components/ui/server-pagination.tsx";
 import { SymbolCombobox } from "#/components/ui/symbol-combobox.tsx";
 import {
 	Table,
@@ -19,8 +21,6 @@ import {
 	TableHeader,
 	TableRow,
 } from "#/components/ui/table.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import { FoStockChart } from "#/components/ui/fo-stock-chart.tsx";
 import {
 	getListFoEodQueryOptions,
 	useGetFoEodSymbol,
@@ -144,7 +144,11 @@ export function FoEodPage() {
 	const navigate = useNavigate({ from: "/fo/eod" });
 	const queryClient = useQueryClient();
 
-	const { data: resp, isFetching, refetch } = useListFoEod(
+	const {
+		data: resp,
+		isFetching,
+		refetch,
+	} = useListFoEod(
 		{
 			page: search.page,
 			size: search.size,
@@ -205,12 +209,13 @@ export function FoEodPage() {
 
 	const chartData = useMemo(() => {
 		if (!chartDataRaw || !search.expiry_date) return [];
-		return chartDataRaw.filter((r) => r.expiry_date.startsWith(search.expiry_date!));
+		return chartDataRaw.filter((r) =>
+			r.expiry_date.startsWith(search.expiry_date!),
+		);
 	}, [chartDataRaw, search.expiry_date]);
 
 	const isOptionsTab =
-		search.instrument_type === "OPTIDX" ||
-		search.instrument_type === "OPTSTK";
+		search.instrument_type === "OPTIDX" || search.instrument_type === "OPTSTK";
 
 	const items = resp?.items ?? [];
 
@@ -312,7 +317,7 @@ export function FoEodPage() {
 							})
 						}
 					>
-						<SelectTrigger className="w-36 text-xs font-mono">
+						<SelectTrigger className="w-36 font-mono text-xs">
 							<SelectValue placeholder="Select expiry…" />
 						</SelectTrigger>
 						<SelectContent>
@@ -330,20 +335,23 @@ export function FoEodPage() {
 				</span>
 			</div>
 
-			{search.symbol && search.expiry_date && !isOptionsTab && chartData.length > 0 && (
-				<div className="rounded-md border p-4">
-					<h2 className="mb-2 text-xs font-medium text-muted-foreground">
-						{search.symbol} — {search.expiry_date} — Settle Price & OI
-					</h2>
-					{chartLoading ? (
-						<div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
-							Loading chart data…
-						</div>
-					) : (
-						<FoStockChart data={chartData} />
-					)}
-				</div>
-			)}
+			{search.symbol &&
+				search.expiry_date &&
+				!isOptionsTab &&
+				chartData.length > 0 && (
+					<div className="rounded-md border p-4">
+						<h2 className="mb-2 font-medium text-muted-foreground text-xs">
+							{search.symbol} — {search.expiry_date} — Settle Price & OI
+						</h2>
+						{chartLoading ? (
+							<div className="flex h-64 items-center justify-center text-muted-foreground text-sm">
+								Loading chart data…
+							</div>
+						) : (
+							<FoStockChart data={chartData} />
+						)}
+					</div>
+				)}
 
 			{/* TODO: Options chart — add LayerChart once strike/type selectors are wired.
 			     For now the table shows options rows when OPTIDX/OPTSTK is selected. */}
@@ -374,7 +382,7 @@ export function FoEodPage() {
 						</TableRow>
 					</TableHeader>
 					<TableBody>
-						{items.map((row, i) => (
+						{items.map((row, _i) => (
 							<TableRow
 								key={`${row.symbol}-${row.trade_date}-${row.expiry_date}-${row.strike_price}-${row.option_type}`}
 							>

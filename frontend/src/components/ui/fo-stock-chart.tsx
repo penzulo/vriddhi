@@ -1,7 +1,7 @@
 import {
 	Bar,
-	ComposedChart,
 	CartesianGrid,
+	ComposedChart,
 	Line,
 	ResponsiveContainer,
 	Tooltip,
@@ -34,9 +34,8 @@ function toChartData(rows: FoEodRow[]): ChartPoint[] {
 			volume: r.volume,
 			openInterest: r.open_interest,
 			oiChange: r.oi_change,
-			underlyingClose: r.underlying_close != null
-				? Number(r.underlying_close)
-				: null,
+			underlyingClose:
+				r.underlying_close != null ? Number(r.underlying_close) : null,
 		}));
 }
 
@@ -60,7 +59,7 @@ export function FoStockChart({ data }: FoStockChartProps) {
 
 	if (chartData.length === 0) {
 		return (
-			<div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+			<div className="flex h-64 items-center justify-center text-muted-foreground text-sm">
 				No settlement data available for this contract.
 			</div>
 		);

@@ -1,7 +1,7 @@
 import {
 	Bar,
-	ComposedChart,
 	CartesianGrid,
+	ComposedChart,
 	Line,
 	ResponsiveContainer,
 	Tooltip,
@@ -57,14 +57,15 @@ export function StockChart({ symbol }: StockChartProps) {
 	const { data, isLoading, isError } = useGetCmEodSymbol(symbol);
 
 	const chartData = data ? toChartData(data) : [];
-	const isUp = chartData.length > 0
-		? chartData[chartData.length - 1].close >= chartData[0].close
-		: true;
+	const isUp =
+		chartData.length > 0
+			? chartData[chartData.length - 1].close >= chartData[0].close
+			: true;
 	const lineColor = isUp ? "#22c55e" : "#ef4444";
 
 	if (isLoading) {
 		return (
-			<div className="h-64 flex items-center justify-center text-sm text-muted-foreground">
+			<div className="flex h-64 items-center justify-center text-muted-foreground text-sm">
 				Loading chart data…
 			</div>
 		);
@@ -72,7 +73,7 @@ export function StockChart({ symbol }: StockChartProps) {
 
 	if (isError) {
 		return (
-			<div className="h-64 flex items-center justify-center text-sm text-destructive">
+			<div className="flex h-64 items-center justify-center text-destructive text-sm">
 				Failed to load chart data.
 			</div>
 		);
@@ -80,7 +81,7 @@ export function StockChart({ symbol }: StockChartProps) {
 
 	if (chartData.length === 0) {
 		return (
-			<div className="h-64 flex items-center justify-center text-sm text-muted-foreground">
+			<div className="flex h-64 items-center justify-center text-muted-foreground text-sm">
 				No data available for {symbol}.
 			</div>
 		);
@@ -91,7 +92,10 @@ export function StockChart({ symbol }: StockChartProps) {
 	return (
 		<div className="h-64 w-full">
 			<ResponsiveContainer width="100%" height="100%">
-				<ComposedChart data={chartData} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+				<ComposedChart
+					data={chartData}
+					margin={{ top: 4, right: 4, bottom: 0, left: 0 }}
+				>
 					<CartesianGrid strokeDasharray="3 3" className="stroke-border/50" />
 					<XAxis
 						dataKey="date"
@@ -125,7 +129,7 @@ export function StockChart({ symbol }: StockChartProps) {
 							if (!active || !payload?.length) return null;
 							const d = payload[0].payload as ChartPoint;
 							return (
-								<div className="rounded-md border bg-popover px-3 py-2 text-xs shadow-md space-y-1">
+								<div className="space-y-1 rounded-md border bg-popover px-3 py-2 text-xs shadow-md">
 									<p className="font-medium">{d.date}</p>
 									<p>
 										O: {formatPrice(d.open)} &nbsp; H: {formatPrice(d.high)}
@@ -134,7 +138,9 @@ export function StockChart({ symbol }: StockChartProps) {
 										L: {formatPrice(d.low)} &nbsp; C:{" "}
 										<span
 											className={
-												d.close >= d.prevClose ? "text-green-500" : "text-red-500"
+												d.close >= d.prevClose
+													? "text-green-500"
+													: "text-red-500"
 											}
 										>
 											{formatPrice(d.close)}
@@ -148,23 +154,21 @@ export function StockChart({ symbol }: StockChartProps) {
 						}}
 					/>
 					<Line
-					yAxisId="price"
-					type="monotone"
-					dataKey="close"
-					stroke={lineColor}
-					strokeWidth={1.5}
-					dot={false}
-				/>
-				<Bar
-					yAxisId="volume"
-					dataKey="volume"
-					fill={lineColor}
-					opacity={0.15}
-				/>
+						yAxisId="price"
+						type="monotone"
+						dataKey="close"
+						stroke={lineColor}
+						strokeWidth={1.5}
+						dot={false}
+					/>
+					<Bar
+						yAxisId="volume"
+						dataKey="volume"
+						fill={lineColor}
+						opacity={0.15}
+					/>
 				</ComposedChart>
 			</ResponsiveContainer>
 		</div>
 	);
 }
-
-

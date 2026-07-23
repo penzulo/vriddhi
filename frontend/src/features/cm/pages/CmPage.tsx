@@ -1,8 +1,9 @@
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import { RefreshButton } from "#/components/ui/refresh-button.tsx";
 import { type ReactNode, useEffect } from "react";
+import { RefreshButton } from "#/components/ui/refresh-button.tsx";
 import { ServerPagination } from "#/components/ui/server-pagination.tsx";
+import { StockChart } from "#/components/ui/stock-chart.tsx";
 import { SymbolCombobox } from "#/components/ui/symbol-combobox.tsx";
 import {
 	Table,
@@ -18,7 +19,6 @@ import {
 	useListCmEodSymbols,
 } from "#/lib/api/endpoints.ts";
 import type { CmEodRow } from "#/lib/api/model/cmEodRow.ts";
-import { StockChart } from "#/components/ui/stock-chart.tsx";
 
 const routeApi = getRouteApi("/cm");
 
@@ -152,7 +152,11 @@ export function CmPage() {
 	const navigate = useNavigate({ from: "/cm" });
 	const queryClient = useQueryClient();
 
-	const { data: cmResp, isFetching, refetch } = useListCmEod(
+	const {
+		data: cmResp,
+		isFetching,
+		refetch,
+	} = useListCmEod(
 		{
 			page: search.page,
 			size: search.size,
@@ -218,7 +222,7 @@ export function CmPage() {
 
 			{search.symbol && (
 				<div className="rounded-md border p-4">
-					<h2 className="mb-2 text-xs font-medium text-muted-foreground">
+					<h2 className="mb-2 font-medium text-muted-foreground text-xs">
 						{search.symbol} — Price History
 					</h2>
 					<StockChart symbol={search.symbol} />

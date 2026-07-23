@@ -1,8 +1,8 @@
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import { RefreshButton } from "#/components/ui/refresh-button.tsx";
 import { type ReactNode, useEffect, useState } from "react";
 import { Input } from "#/components/ui/input.tsx";
+import { RefreshButton } from "#/components/ui/refresh-button.tsx";
 import { ServerPagination } from "#/components/ui/server-pagination.tsx";
 import {
 	Table,
@@ -107,7 +107,11 @@ export function IndicesPage() {
 	const navigate = useNavigate({ from: "/indices/" });
 	const queryClient = useQueryClient();
 
-	const { data: resp, isFetching, refetch } = useListIndices(
+	const {
+		data: resp,
+		isFetching,
+		refetch,
+	} = useListIndices(
 		{
 			page: search.page,
 			size: search.size,
