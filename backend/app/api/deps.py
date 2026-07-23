@@ -1,20 +1,25 @@
 from typing import Annotated
 
+from arq import ArqRedis
 from fastapi import Depends, Query, Request
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.db.session import get_db
 from app.ingestion.downloader.calendar_repository import TradingCalendarRepository
-from app.ingestion.pipeline import IngestionPipeline
-
-
-def get_pipeline(request: Request) -> IngestionPipeline:
-    return request.app.state.pipeline
 
 
 def get_calendar(request: Request) -> TradingCalendarRepository:
     return request.app.state.calendar
+
+
+def get_arq_pool(request: Request) -> ArqRedis:
+    return request.app.state.arq_pool
+
+
+def get_redis(request: Request) -> Redis:
+    return request.app.state.redis
 
 
 async def pagination(
@@ -29,6 +34,7 @@ async def pagination(
 
 
 PaginationDep = Annotated[tuple[int, int], Depends(pagination)]
-PipelineDep = Annotated[IngestionPipeline, Depends(get_pipeline)]
 CalendarDep = Annotated[TradingCalendarRepository, Depends(get_calendar)]
 SessionDep = Annotated[AsyncSession, Depends(get_db)]
+ArqPoolDep = Annotated[ArqRedis, Depends(get_arq_pool)]
+RedisDep = Annotated[Redis, Depends(get_redis)]

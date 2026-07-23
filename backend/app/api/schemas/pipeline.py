@@ -1,9 +1,10 @@
+import uuid
 from datetime import date, datetime
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.core.enums import IngestStatus
+from app.core.enums import IngestStatus, JobStatus
 
 
 class PipelineTriggerRequest(BaseModel):
@@ -32,10 +33,18 @@ class PipelineTriggerResponse(BaseModel):
     """
     Response returned when a pipeline trigger request is accepted (HTTP 202).
 
-    The actual work runs as a FastAPI ``BackgroundTask``.  Poll the
-    ``status_url`` to observe completion or failure.
+    The job is enqueued in Redis via arq.  Poll ``status_url`` or subscribe
+    to the WebSocket endpoint for real-time progress.
     """
 
+    job_id: Annotated[
+        uuid.UUID,
+        Field(
+            description="Unique job identifier.  Use this for cancel/pause/resume "
+            "via WebSocket or HTTP endpoints.",
+            examples=["uuid-here"],
+        ),
+    ]
     trade_date: Annotated[
         date,
         Field(
@@ -43,6 +52,13 @@ class PipelineTriggerResponse(BaseModel):
             examples=["2026-07-06"],
         ),
     ]
+    status: Annotated[
+        JobStatus,
+        Field(
+            description="Initial job status.",
+            examples=["PENDING"],
+        ),
+    ] = JobStatus.PENDING
     status_url: Annotated[
         str,
         Field(
@@ -110,6 +126,12 @@ class PipelineTriggerRangeResponse(BaseModel):
             examples=[4],
         ),
     ]
+    job_ids: Annotated[
+        list[uuid.UUID],
+        Field(
+            description="IDs of all jobs enqueued for this range.",
+        ),
+    ]
     message: Annotated[
         str,
         Field(
@@ -126,10 +148,23 @@ class PipelineStatusRow(BaseModel):
     One row per ``(trade_date, file_key)`` combination.  The ``status``
     field reflects the latest stage reached (DOWNLOADING → PARSING →
     LOADING → SUCCESS / FAILED / SKIPPED / PARTIAL / MANUAL).
+
+    When ``job_id`` is non-null the row belongs to a tracked pipeline job
+    and can be cancelled / paused / resumed via the job endpoints or WS.
     """
 
     model_config = ConfigDict(from_attributes=True)
 
+    job_id: Annotated[
+        uuid.UUID | None,
+        Field(
+            default=None,
+            description=(
+                "Pipeline job identifier that owns this file entry.  "
+                "``null`` for backfill runs that bypass the job system."
+            ),
+        ),
+    ] = None
     trade_date: Annotated[
         date,
         Field(
@@ -216,3 +251,46 @@ class PipelineStatusRow(BaseModel):
             examples=["2026-07-06T15:30:00Z"],
         ),
     ]
+
+
+class PipelineJobRow(BaseModel):
+    """Summary of a single pipeline job."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: Annotated[
+        uuid.UUID,
+        Field(description="Unique job identifier."),
+    ]
+    trade_date: Annotated[
+        date,
+        Field(description="Trading date being processed."),
+    ]
+    status: Annotated[
+        JobStatus,
+        Field(description="Current job lifecycle status."),
+    ]
+    file_keys_done: Annotated[
+        int,
+        Field(description="Number of file keys processed so far.", ge=0),
+    ]
+    file_keys_total: Annotated[
+        int,
+        Field(description="Total number of file keys to process.", ge=0),
+    ]
+    error_message: Annotated[
+        str | None,
+        Field(description="Error message if the job failed.", default=None),
+    ] = None
+    created_at: Annotated[
+        datetime | None,
+        Field(description="Timestamp when the job was created."),
+    ] = None
+    started_at: Annotated[
+        datetime | None,
+        Field(description="Timestamp when the job started running."),
+    ] = None
+    finished_at: Annotated[
+        datetime | None,
+        Field(description="Timestamp when the job reached a terminal status."),
+    ] = None
