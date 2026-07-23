@@ -30,7 +30,7 @@ export function TriggerSheet() {
 	const [toDate, setToDate] = useState(format(new Date(), "yyyy-MM-dd"));
 
 	function handleClose() {
-		navigate({ to: "/pipeline" });
+		navigate({ to: "/pipeline", search: {} as any });
 	}
 
 	return (
@@ -44,7 +44,8 @@ export function TriggerSheet() {
 				<SheetHeader>
 					<SheetTitle>Trigger Pipeline</SheetTitle>
 					<SheetDescription>
-						Manually trigger ingestion for a single date or a date range.
+						Manually trigger ingestion for a single date or a date range. Jobs
+						appear in the audit table below with live WebSocket updates.
 					</SheetDescription>
 				</SheetHeader>
 
@@ -70,9 +71,18 @@ export function TriggerSheet() {
 							</Button>
 						</div>
 						{triggerMutation.isSuccess && (
-							<p className="text-green-600 text-xs">
-								{triggerMutation.data.message}
-							</p>
+							<div className="space-y-1 rounded-md border border-green-200 bg-green-50 p-2 text-green-700 text-xs dark:border-green-800 dark:bg-green-950 dark:text-green-400">
+								<p>{triggerMutation.data.message}</p>
+								<p className="font-mono">
+									Job ID: {triggerMutation.data.job_id.slice(0, 12)}…
+								</p>
+								<p>
+									Status:{" "}
+									<span className="font-medium">
+										{triggerMutation.data.status ?? "PENDING"}
+									</span>
+								</p>
+							</div>
 						)}
 						{triggerMutation.isError && (
 							<p className="text-red-600 text-xs">
@@ -120,9 +130,15 @@ export function TriggerSheet() {
 							{triggerRangeMutation.isPending ? "Triggering…" : "Trigger Range"}
 						</Button>
 						{triggerRangeMutation.isSuccess && (
-							<p className="text-green-600 text-xs">
-								{triggerRangeMutation.data.message}
-							</p>
+							<div className="space-y-1 rounded-md border border-green-200 bg-green-50 p-2 text-green-700 text-xs dark:border-green-800 dark:bg-green-950 dark:text-green-400">
+								<p>{triggerRangeMutation.data.message}</p>
+								<p className="font-mono">
+									Jobs:{" "}
+									{triggerRangeMutation.data.job_ids
+										.map((id: string) => id.slice(0, 12))
+										.join(", ")}
+								</p>
+							</div>
 						)}
 						{triggerRangeMutation.isError && (
 							<p className="text-red-600 text-xs">
