@@ -35,6 +35,7 @@ class BaseLoader(ABC):
         result: ParseResult,
         *,
         load_seconds: float | None = None,
+        job_id: str | None = None,
     ) -> int:
         """
         Insert parsed data into the target table and write a SUCCESS row
@@ -48,6 +49,8 @@ class BaseLoader(ABC):
             Parsed data with typed DataFrame.
         load_seconds:
             Elapsed time for the COPY operation (optional).
+        job_id:
+            UUID string of the parent ``PipelineJob`` (optional).
 
         Returns
         -------
@@ -77,6 +80,7 @@ class BaseLoader(ABC):
             rows_downloaded=result.total_rows,
             load_seconds=load_seconds,
             parse_seconds=result.parse_seconds,
+            job_id=job_id,
         )
 
         return rows
@@ -91,6 +95,7 @@ class BaseLoader(ABC):
         rows_downloaded: int,
         load_seconds: float | None,
         parse_seconds: float | None,
+        job_id: str | None = None,
     ) -> None:
         """Upsert an ``ingestion_log`` row for this (date, file_key)."""
         tag = await conn.execute(
@@ -114,8 +119,8 @@ class BaseLoader(ABC):
             await conn.execute(
                 "INSERT INTO ingestion_log "
                 "(trade_date, file_key, status, rows_inserted, rows_skipped, "
-                " rows_rejected, load_seconds, rows_downloaded, parse_seconds) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+                " rows_rejected, load_seconds, rows_downloaded, parse_seconds, job_id) "
+                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
                 trade_date,
                 self.file_key.value,
                 IngestStatus.SUCCESS.value,
@@ -125,4 +130,5 @@ class BaseLoader(ABC):
                 load_seconds,
                 rows_downloaded,
                 parse_seconds,
+                job_id,
             )

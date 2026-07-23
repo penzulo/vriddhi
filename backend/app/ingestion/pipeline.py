@@ -26,6 +26,7 @@ import asyncpg
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.arq_config import JobContext
 from app.core.config import settings
 from app.core.enums import DownloadStatus, FileKey, IngestStatus
 from app.db.models.download_audit import DownloadAudit
@@ -71,43 +72,6 @@ class PipelineResult:
         return any(f.status == IngestStatus.FAILED for f in self.files)
 
 
-async def run_pipeline_job(
-    trade_date: date,
-    pipeline: IngestionPipeline,
-    session_factory: async_sessionmaker[AsyncSession],
-) -> PipelineResult:
-    """Fire-and-forget wrapper for ``IngestionPipeline.run()``.
-
-    Creates its own session so the caller's request can return immediately.
-    Logs and writes FAILED to audit on unexpected exceptions.
-    """
-    async with session_factory() as session:
-        try:
-            async with session.begin():
-                return await pipeline.run(trade_date, session=session)
-        except Exception:
-            logger.exception("Pipeline job failed for %s", trade_date)
-            try:
-                for key in REGISTERED_KEYS:
-                    await _upsert_audit(
-                        session,
-                        trade_date,
-                        key,
-                        IngestStatus.FAILED,
-                        error_message="unhandled pipeline error",
-                    )
-                await session.commit()
-            except Exception:
-                logger.exception("Failed to write FAILED audit after pipeline crash")
-            return PipelineResult(
-                trade_date=trade_date,
-                files=[
-                    FilePipelineResult(file_key=k, status=IngestStatus.FAILED)
-                    for k in REGISTERED_KEYS
-                ],
-            )
-
-
 class IngestionPipeline:
     """Orchestrates download → parse → load for trading dates.
 
@@ -136,6 +100,7 @@ class IngestionPipeline:
         trade_date: date,
         *,
         session: AsyncSession,
+        ctx: JobContext | None = None,
     ) -> PipelineResult:
         """Run full pipeline for a single trading date.
 
@@ -156,6 +121,10 @@ class IngestionPipeline:
         session:
             SQLAlchemy ``AsyncSession`` inside an open transaction.
             The caller controls commit / rollback.
+        ctx:
+            Optional ``JobContext`` for cooperative cancellation/pause
+            and progress publishing.  When ``None`` (backfill), no
+            checkpoints are evaluated.
 
         Returns
         -------
@@ -194,6 +163,10 @@ class IngestionPipeline:
             if dr.key not in REGISTERED_KEYS:
                 continue
 
+            # Cooperative checkpoint before each file key
+            if ctx:
+                await ctx.wait_if_paused()
+
             try:
                 await _upsert_audit(
                     session,
@@ -204,6 +177,7 @@ class IngestionPipeline:
                     url=dr.url,
                     file_size_bytes=dr.file_size_bytes,
                     download_seconds=dr.download_seconds,
+                    job_id=ctx.job_id if ctx else None,
                 )
 
                 if dr.status not in (
@@ -251,7 +225,11 @@ class IngestionPipeline:
                 await _upsert_audit(session, trade_date, dr.key, IngestStatus.LOADING)
                 loader = self._loaders[dr.key]
                 t0 = time.perf_counter()
-                rows = await loader.load(conn=asyncpg_conn, result=parse_result)
+                rows = await loader.load(
+                    conn=asyncpg_conn,
+                    result=parse_result,
+                    job_id=ctx.job_id if ctx else None,
+                )
                 elapsed_load = round(time.perf_counter() - t0, 4)
                 # The loader's _upsert_audit stored load_seconds=None (not yet known).
                 # Update the audit row with the real timing.
@@ -271,6 +249,31 @@ class IngestionPipeline:
                         rows_inserted=rows,
                     )
                 )
+
+                if ctx:
+                    await ctx.publish_progress(
+                        trade_date=trade_date.isoformat(),
+                        file_key=dr.key.value,
+                        status=IngestStatus.SUCCESS.value,
+                        rows_inserted=rows,
+                    )
+
+            except asyncio.CancelledError:
+                await _upsert_audit(
+                    session,
+                    trade_date,
+                    dr.key,
+                    IngestStatus.CANCELLED,
+                    error_message="cancelled by user",
+                )
+                file_results.append(
+                    FilePipelineResult(
+                        file_key=dr.key,
+                        status=IngestStatus.CANCELLED,
+                        error="cancelled by user",
+                    )
+                )
+                raise
 
             except Exception as exc:
                 logger.exception("Pipeline failed for %s on %s", dr.key, trade_date)
@@ -391,8 +394,11 @@ async def _upsert_audit(
     rows_downloaded: int | None = None,
     parse_seconds: float | None = None,
     load_seconds: float | None = None,
+    job_id: str | None = None,
 ) -> None:
     """Create or update the ``ingestion_log`` row for a (date, key)."""
+    import uuid
+
     result = await session.execute(
         select(DownloadAudit).where(
             DownloadAudit.trade_date == trade_date,
@@ -419,6 +425,8 @@ async def _upsert_audit(
             existing.parse_seconds = Decimal(str(parse_seconds))
         if load_seconds is not None:
             existing.load_seconds = Decimal(str(load_seconds))
+        if job_id is not None:
+            existing.job_id = uuid.UUID(job_id)
     else:
         audit = DownloadAudit(
             trade_date=trade_date,
@@ -438,6 +446,7 @@ async def _upsert_audit(
             load_seconds=Decimal(str(load_seconds))
             if load_seconds is not None
             else None,
+            job_id=uuid.UUID(job_id) if job_id else None,
         )
         session.add(audit)
 
