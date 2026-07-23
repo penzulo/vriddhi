@@ -14,6 +14,8 @@ import type { IngestStatus } from "./ingestStatus.ts";
  * LOADING → SUCCESS / FAILED / SKIPPED / PARTIAL / MANUAL).
  */
 export interface PipelineStatusRow {
+	/** Pipeline job identifier that owns this file entry. Null for backfill runs that bypass the job system. */
+	job_id?: string | null;
 	/** Trading date for this log entry. */
 	trade_date: string;
 	/**

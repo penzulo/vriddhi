@@ -12,6 +12,8 @@ export interface PipelineTriggerRangeResponse {
 	to_date: string;
 	/** Number of unprocessed dates found in the range. */
 	total_dates: number;
+	/** IDs of all jobs enqueued for this range. */
+	job_ids: string[];
 	/** Human-readable confirmation message. */
 	message: string;
 }

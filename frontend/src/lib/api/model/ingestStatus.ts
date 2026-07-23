@@ -25,4 +25,5 @@ export const IngestStatus = {
 	PARTIAL: "PARTIAL",
 	SKIPPED: "SKIPPED",
 	MANUAL: "MANUAL",
+	CANCELLED: "CANCELLED",
 } as const;

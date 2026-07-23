@@ -8,12 +8,16 @@
 /**
  * Response returned when a pipeline trigger request is accepted (HTTP 202).
  *
- * The actual work runs as a FastAPI ``BackgroundTask``.  Poll the
- * ``status_url`` to observe completion or failure.
+ * The job is enqueued in Redis via arq.  Poll ``status_url`` or subscribe
+ * to the WebSocket endpoint for real-time progress.
  */
 export interface PipelineTriggerResponse {
+	/** Unique job identifier. Use this for cancel/pause/resume via WebSocket or HTTP endpoints. */
+	job_id: string;
 	/** The trading date that was triggered. */
 	trade_date: string;
+	/** Initial job status. */
+	status?: string;
 	/** Relative URL to poll for pipeline status.  Returns a paginated list of per-file status rows for the triggered date. */
 	status_url: string;
 	/** Human-readable confirmation message. */

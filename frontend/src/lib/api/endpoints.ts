@@ -1095,8 +1095,7 @@ export const getGetFoEodSymbolSuspenseQueryOptions = <
 export type GetFoEodSymbolSuspenseQueryResult = NonNullable<
 	Awaited<ReturnType<typeof getFoEodSymbol>>
 >;
-export type GetFoEodSymbolSuspenseQueryError =
-	ErrorType<HTTPValidationError>;
+export type GetFoEodSymbolSuspenseQueryError = ErrorType<HTTPValidationError>;
 
 export function useGetFoEodSymbolSuspense<
 	TData = Awaited<ReturnType<typeof getFoEodSymbol>>,
@@ -2784,3 +2783,161 @@ export function useGetPipelineStatusSuspense<
 
 	return withQueryKey(query, queryOptions.queryKey);
 }
+
+// ── Cancel / Pause / Resume (manually added — not yet in Orval) ──
+
+/**
+ * @summary Cancel Pipeline Job
+ */
+export const cancelPipelineJob = (
+	jobId: string,
+	options?: SecondParameter<typeof customInstance>,
+) => {
+	return customInstance<{ detail: string }>(
+		{
+			url: `/api/v1/pipeline/jobs/${jobId}/cancel`,
+			method: "POST",
+		},
+		options,
+	);
+};
+
+export type CancelPipelineJobMutationResult = NonNullable<
+	Awaited<ReturnType<typeof cancelPipelineJob>>
+>;
+export type CancelPipelineJobMutationError = ErrorType<HTTPValidationError>;
+
+export const useCancelPipelineJob = (
+	options?: {
+		mutation?: UseMutationOptions<
+			Awaited<ReturnType<typeof cancelPipelineJob>>,
+			ErrorType<HTTPValidationError>,
+			{ jobId: string }
+		>;
+		request?: SecondParameter<typeof customInstance>;
+	},
+	_queryClient?: QueryClient,
+) => {
+	const { mutation: mutationOptions, request: requestOptions } = options ?? {};
+
+	const mutationFn: MutationFunction<
+		Awaited<ReturnType<typeof cancelPipelineJob>>,
+		{ jobId: string }
+	> = (props) => {
+		return cancelPipelineJob(props.jobId, requestOptions);
+	};
+
+	return useMutation({
+		mutationFn,
+		mutationKey: ["cancelPipelineJob"],
+		...mutationOptions,
+	}) as UseMutationResult<
+		Awaited<ReturnType<typeof cancelPipelineJob>>,
+		ErrorType<HTTPValidationError>,
+		{ jobId: string }
+	>;
+};
+
+/**
+ * @summary Pause Pipeline Job
+ */
+export const pausePipelineJob = (
+	jobId: string,
+	options?: SecondParameter<typeof customInstance>,
+) => {
+	return customInstance<{ detail: string }>(
+		{
+			url: `/api/v1/pipeline/jobs/${jobId}/pause`,
+			method: "POST",
+		},
+		options,
+	);
+};
+
+export type PausePipelineJobMutationResult = NonNullable<
+	Awaited<ReturnType<typeof pausePipelineJob>>
+>;
+export type PausePipelineJobMutationError = ErrorType<HTTPValidationError>;
+
+export const usePausePipelineJob = (
+	options?: {
+		mutation?: UseMutationOptions<
+			Awaited<ReturnType<typeof pausePipelineJob>>,
+			ErrorType<HTTPValidationError>,
+			{ jobId: string }
+		>;
+		request?: SecondParameter<typeof customInstance>;
+	},
+	_queryClient?: QueryClient,
+) => {
+	const { mutation: mutationOptions, request: requestOptions } = options ?? {};
+
+	const mutationFn: MutationFunction<
+		Awaited<ReturnType<typeof pausePipelineJob>>,
+		{ jobId: string }
+	> = (props) => {
+		return pausePipelineJob(props.jobId, requestOptions);
+	};
+
+	return useMutation({
+		mutationFn,
+		mutationKey: ["pausePipelineJob"],
+		...mutationOptions,
+	}) as UseMutationResult<
+		Awaited<ReturnType<typeof pausePipelineJob>>,
+		ErrorType<HTTPValidationError>,
+		{ jobId: string }
+	>;
+};
+
+/**
+ * @summary Resume Pipeline Job
+ */
+export const resumePipelineJob = (
+	jobId: string,
+	options?: SecondParameter<typeof customInstance>,
+) => {
+	return customInstance<{ detail: string }>(
+		{
+			url: `/api/v1/pipeline/jobs/${jobId}/resume`,
+			method: "POST",
+		},
+		options,
+	);
+};
+
+export type ResumePipelineJobMutationResult = NonNullable<
+	Awaited<ReturnType<typeof resumePipelineJob>>
+>;
+export type ResumePipelineJobMutationError = ErrorType<HTTPValidationError>;
+
+export const useResumePipelineJob = (
+	options?: {
+		mutation?: UseMutationOptions<
+			Awaited<ReturnType<typeof resumePipelineJob>>,
+			ErrorType<HTTPValidationError>,
+			{ jobId: string }
+		>;
+		request?: SecondParameter<typeof customInstance>;
+	},
+	_queryClient?: QueryClient,
+) => {
+	const { mutation: mutationOptions, request: requestOptions } = options ?? {};
+
+	const mutationFn: MutationFunction<
+		Awaited<ReturnType<typeof resumePipelineJob>>,
+		{ jobId: string }
+	> = (props) => {
+		return resumePipelineJob(props.jobId, requestOptions);
+	};
+
+	return useMutation({
+		mutationFn,
+		mutationKey: ["resumePipelineJob"],
+		...mutationOptions,
+	}) as UseMutationResult<
+		Awaited<ReturnType<typeof resumePipelineJob>>,
+		ErrorType<HTTPValidationError>,
+		{ jobId: string }
+	>;
+};
