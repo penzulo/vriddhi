@@ -2,7 +2,7 @@ import secrets
 from pathlib import Path
 from typing import Final, Literal, Self
 
-from pydantic import AnyHttpUrl, PostgresDsn, computed_field, model_validator
+from pydantic import AnyHttpUrl, PostgresDsn, RedisDsn, computed_field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -124,6 +124,9 @@ class Settings(BaseSettings):
     # Fetcher retry / backoff
     NSE_MAX_RETRIES: int = 3
     NSE_BACKOFF_BASE: float = 2.0  # delay = backoff_base ** attempt, capped at 60s
+
+    # Redis
+    REDIS_URL: RedisDsn = RedisDsn("redis://localhost:6379/0")
 
     # Backfill concurrency
     PIPELINE_CONCURRENCY: int = 8  # asyncio.Semaphore value for download_range

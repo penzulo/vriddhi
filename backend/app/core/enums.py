@@ -203,6 +203,18 @@ class IngestStatus(StrEnum):
     PARTIAL = "PARTIAL"
     SKIPPED = "SKIPPED"
     MANUAL = "MANUAL"
+    CANCELLED = "CANCELLED"
+
+
+class JobStatus(StrEnum):
+    """Lifecycle status of a pipeline job."""
+
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    PAUSED = "PAUSED"
+    CANCELLED = "CANCELLED"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
 
 
 class ParticipantType(StrEnum):
