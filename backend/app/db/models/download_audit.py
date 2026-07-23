@@ -1,3 +1,4 @@
+import uuid
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Final
@@ -7,11 +8,13 @@ from sqlalchemy import (
     Date,
     DateTime,
     Enum,
+    ForeignKey,
     Index,
     Integer,
     Numeric,
     String,
     Text,
+    Uuid,
     func,
     text,
 )
@@ -32,6 +35,9 @@ class DownloadAudit(Base):
     __tablename__: Final = "ingestion_log"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    job_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("pipeline_jobs.id", ondelete="SET NULL"), nullable=True
+    )
     trade_date: Mapped[date] = mapped_column(Date, nullable=False)
     file_key: Mapped[str] = mapped_column(String(60), nullable=False)
     file_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
